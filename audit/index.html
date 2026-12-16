@@ -1,1 +1,3370 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1F3A52"><title>Аудит</title></head><body style="font:16px -apple-system,Arial;padding:24px;color:#1F3A52">Загрузка приложения…<script>(async()=>{try{const r=await fetch("./app.html.gz.b64");if(!r.ok)throw Error("Файл приложения недоступен");const b=atob((await r.text()).trim());const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);if(!("DecompressionStream"in window))throw Error("Требуется более новая версия iOS");const s=new Blob([a]).stream().pipeThrough(new DecompressionStream("gzip"));const h=await new Response(s).text();document.open();document.write(h);document.close()}catch(e){document.body.textContent="Не удалось загрузить приложение: "+e.message}})();</script></body></html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1F3A52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Аудит">
+<link rel="manifest" href="./manifest.json">
+<title>Полевой аудит и оценка</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #1F3A52;
+    --primary-light: #2E5266;
+    --accent: #0F766E;
+    --accent-soft: #CCFBF1;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --text: #0F172A;
+    --muted: #64748B;
+    --border: #E2E8F0;
+    --yes-bg: #DCFCE7;
+    --yes-fg: #166534;
+    --no-bg: #FEE2E2;
+    --no-fg: #991B1B;
+    --na-bg: #F1F5F9;
+    --na-fg: #475569;
+    --warn-bg: #FEF3C7;
+    --warn-fg: #92400E;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding-bottom: 84px;
+  }
+
+  /* Top App Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--primary);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .topbar-title {
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-sub {
+    font-size: 11px;
+    opacity: 0.82;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .icon-btn {
+    background: rgba(255,255,255,0.14);
+    border: none;
+    color: #fff;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .icon-btn:active {
+    background: rgba(255,255,255,0.26);
+  }
+
+  /* Container */
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 14px;
+  }
+
+  .screen {
+    display: none;
+  }
+
+  .screen.active {
+    display: block;
+    animation: fadeIn 0.18s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Mode Choice Cards on Home */
+  .mode-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+
+  .mode-card:active {
+    transform: scale(0.99);
+    border-color: var(--primary);
+  }
+
+  .mode-card-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .mode-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .mode-1-icon {
+    background: #E0F2FE;
+    color: var(--primary);
+  }
+
+  .mode-2-icon {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .mode-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .mode-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 12px 0;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 5px;
+  }
+
+  input[type="text"],
+  input[type="date"],
+  textarea,
+  select {
+    width: 100%;
+    padding: 12px 13px;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 11px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--text);
+    background: #fff;
+    margin-bottom: 12px;
+  }
+
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(46, 82, 102, 0.12);
+  }
+
+  textarea {
+    min-height: 78px;
+    resize: vertical;
+  }
+
+  /* Employee Tabs in Joint Audit */
+  .emp-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+
+  .emp-tab {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .emp-tab.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  /* Buttons */
+  .btn {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 12px;
+    border: none;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+
+  .btn:active {
+    transform: scale(0.99);
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-secondary {
+    background: #E2E8F0;
+    color: #1E293B;
+  }
+
+  .btn-outline {
+    background: #fff;
+    color: var(--primary);
+    border: 1.5px solid var(--primary);
+  }
+
+  .btn-danger-soft {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+  }
+
+  .btn-sm {
+    padding: 8px 12px;
+    font-size: 13px;
+    width: auto;
+    margin-bottom: 0;
+    border-radius: 9px;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Stepper / Block Tabs */
+  .block-pills {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .block-pill {
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .block-pill.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  .block-pill.done {
+    border-color: #86EFAC;
+    background: #F0FDF4;
+    color: #166534;
+  }
+
+  .block-pill.active.done {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* Criterion Item */
+  .crit-card {
+    background: #F8FAFC;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .crit-text {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #0F172A;
+  }
+
+  .ans-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .ans-btn {
+    padding: 11px 6px;
+    border-radius: 10px;
+    border: 1.5px solid #CBD5E1;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+  }
+
+  .ans-btn.sel-da {
+    background: var(--yes-bg);
+    border-color: #22C55E;
+    color: var(--yes-fg);
+  }
+
+  .ans-btn.sel-net {
+    background: var(--no-bg);
+    border-color: #EF4444;
+    color: var(--no-fg);
+  }
+
+  .ans-btn.sel-np {
+    background: #E2E8F0;
+    border-color: #64748B;
+    color: var(--na-fg);
+  }
+
+  /* Visit / Territory TT List */
+  .visit-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    background: #fff;
+    gap: 8px;
+  }
+
+  .visit-item-main {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .visit-name {
+    font-weight: 700;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .visit-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .badge-good { background: var(--yes-bg); color: var(--yes-fg); }
+  .badge-mid { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge-low { background: var(--no-bg); color: var(--no-fg); }
+  .badge-na { background: var(--na-bg); color: var(--na-fg); }
+
+  /* Score Summary Box */
+  .score-hero {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: #fff;
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .score-big {
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .score-level {
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 6px;
+    background: rgba(255,255,255,0.16);
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+
+  .crit-report-item {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+  }
+
+  .crit-report-item:last-child {
+    border-bottom: none;
+  }
+
+  .crit-report-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .crit-report-fb {
+    font-size: 13px;
+    color: #334155;
+    margin-top: 4px;
+  }
+
+  /* Bottom Navigation (Joint Audit Mode) */
+  .bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 4px;
+    z-index: 40;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+  }
+
+  .bottom-nav.visible {
+    display: grid;
+  }
+
+  .nav-btn {
+    background: none;
+    border: none;
+    padding: 6px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .nav-btn span.ico {
+    font-size: 17px;
+  }
+
+  .nav-btn.active {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  /* Modal / Menu */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-width: 680px;
+    border-radius: 20px 20px 0 0;
+    padding: 18px 16px 28px;
+    max-height: 85vh;
+    overflow-y: auto;
+    animation: slideUp 0.2s ease-out;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  /* Full-screen camera preview for the Android app */
+  .audit-camera-fullscreen { align-items: stretch !important; justify-content: stretch !important; background: #000 !important; }
+  .audit-camera-screen { width:100%; height:100%; height:100dvh; display:flex; flex-direction:column; background:#000; color:#fff; overflow:hidden; }
+  .audit-camera-topbar { height:58px; flex:0 0 58px; display:flex; align-items:center; justify-content:space-between; padding:0 18px; font-weight:700; background:#080808; }
+  .audit-camera-close { border:0; border-radius:50%; width:40px; height:40px; color:#fff; background:#303030; font-size:22px; }
+  #auditCameraVideo { display:block; width:100%; flex:1 1 auto; min-height:0; height:calc(100dvh - 170px); object-fit:contain; background:#000; }
+  .audit-camera-zoom { min-height:48px; flex:0 0 48px; display:flex; align-items:center; gap:12px; padding:0 18px; background:#080808; color:#fff; font-weight:700; }
+  .audit-camera-zoom input { flex:1; min-width:0; accent-color:#fff; }
+  .audit-camera-zoom b { min-width:42px; text-align:right; font-size:13px; }
+  .audit-camera-controls { min-height:112px; flex:0 0 112px; display:flex; align-items:center; justify-content:space-around; gap:12px; padding:10px 18px max(16px, env(safe-area-inset-bottom)); background:#080808; }
+  .audit-camera-shutter { width:72px; height:72px; border:5px solid #fff; border-radius:50%; background:transparent; display:flex; align-items:center; justify-content:center; padding:0; }
+  .audit-camera-shutter span { display:block; width:52px; height:52px; border-radius:50%; background:#fff; }
+  .audit-camera-shutter:disabled { opacity:.45; }
+  .audit-camera-cancel { border:0; background:#303030; color:#fff; border-radius:24px; padding:12px 20px; font-weight:600; }
+  .audit-camera-hint { min-width:56px; text-align:center; font-size:12px; color:#ddd; }
+
+  .toast {
+    position: fixed;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0F172A;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 20px 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .photo-box {
+    margin-top: 10px;
+    margin-bottom: 12px;
+    padding: 10px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px dashed #94A3B8;
+  }
+
+  .photo-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .photo-thumb-wrap {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #E2E8F0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .photo-thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+  }
+
+  .photo-del-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+
+  :root[data-theme="dark"] {
+    --primary: #172A3A;
+    --primary-light: #29465B;
+    --accent: #2DD4BF;
+    --accent-soft: #123C3A;
+    --bg: #101820;
+    --card: #1B2732;
+    --text: #E5EDF5;
+    --muted: #A7B5C4;
+    --border: #354554;
+    --yes-bg: #173D2B;
+    --yes-fg: #86EFAC;
+    --no-bg: #482629;
+    --no-fg: #FCA5A5;
+    --na-bg: #293744;
+    --na-fg: #CBD5E1;
+    --warn-bg: #47391B;
+    --warn-fg: #FCD34D;
+    --shadow: 0 2px 12px rgba(0,0,0,.24);
+  }
+  :root[data-theme="dark"] .modal-sheet { background: var(--card); color: var(--text); }
+  :root[data-theme="dark"] input,
+  :root[data-theme="dark"] select,
+  :root[data-theme="dark"] textarea { background:#14212B; color:var(--text); border-color:var(--border); }
+  :root[data-theme="dark"] .btn-outline { color:var(--text); border-color:var(--border); }
+  :root[data-theme="dark"] .card { background:var(--card); border-color:var(--border); }
+
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="icon-btn" id="topBackBtn" onclick="goBackSmart()" style="display:none;">←</button>
+    <div style="min-width:0;">
+      <div class="topbar-title" id="topTitle">Выбор режима</div>
+      <div class="topbar-sub" id="topSub">Полевой аудит и оценка</div>
+    </div>
+  </div>
+  <button class="icon-btn" onclick="openMenuModal()">☰ Главное меню</button>
+</div>
+
+<div class="container">
+
+  <!-- SCREEN 0: MAIN 2-OPTION MENU -->
+  <div class="screen active" id="screen-home">
+    <div class="mode-card" onclick="enterJointAuditMode()">
+      <div class="mode-card-top">
+        <div class="mode-icon mode-1-icon">👥</div>
+        <div>
+          <div class="mode-title">1. Совместный аудит (с торговым представителем)</div>
+          <p class="mode-desc">Полевой бланк по шагам визита, поддержка 1 или нескольких ТП, расчёт оценки и выгрузка в Excel.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-card" onclick="enterTerritoryAuditMode()">
+      <div class="mode-card-top">
+        <div class="mode-icon mode-2-icon">🗺️</div>
+        <div>
+          <div class="mode-title">2. Аудит территории</div>
+          <p class="mode-desc">Свободный ручной аудит: дата, участники, территория и неограниченное число ТТ (название, адрес, задание).</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODE 1: JOINT AUDIT WITH SALES REPS (1 OR MULTIPLE)       -->
+  <!-- ========================================================= -->
+  <div class="screen" id="screen-joint-start">
+    <div class="card">
+      <div class="card-title">
+        <span>Сотрудники в аудите (<span id="empTabsCount">1</span>)</span>
+        <button class="btn btn-outline btn-sm" onclick="addEmployeeProfile()">+ Добавить сотрудника</button>
+      </div>
+
+      <div class="emp-tabs" id="empTabsBar"></div>
+
+      <label for="inpEmpName">Имя / ФИО торгового представителя *</label>
+      <input type="text" id="inpEmpName" placeholder="Например: Иванов Иван Иванович" oninput="syncEmpMeta()">
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;" id="empDeleteRow" style="display:none;">
+        <span style="font-size:12px;color:var(--muted);">Активный сотрудник: <b id="activeEmpSummaryName">—</b></span>
+        <button class="btn btn-danger-soft btn-sm" id="btnRemoveEmp" onclick="removeCurrentEmployee()">Удалить сотрудника</button>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="inpDate">Дата</label>
+          <input type="date" id="inpDate" onchange="syncSharedJointMeta()">
+        </div>
+        <div>
+          <label for="inpRoute">Маршрут / Территория</label>
+          <input type="text" id="inpRoute" placeholder="Маршрут №3" oninput="syncSharedJointMeta()">
+        </div>
+      </div>
+
+      <label for="inpSupervisor">Супервайзер / Руководитель</label>
+      <input type="text" id="inpSupervisor" placeholder="Ваше ФИО" oninput="syncSharedJointMeta()">
+
+      <button class="btn btn-primary" onclick="startNewVisitFlow()">+ Добавить торговую точку</button>
+      <button class="btn btn-accent" onclick="openEvaluationScreen()">📊 Произвести оценку сотрудника</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Визиты текущего сотрудника (<span id="startVisitCount">0</span>)</span>
+        <button class="btn btn-secondary btn-sm" onclick="showScreen('joint-visits')">Все ТТ</button>
+      </div>
+      <div id="startRecentVisits"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Сохранение и загрузка</div>
+      <button class="btn btn-secondary" onclick="openSaveMenuModal('joint')">💾 Сохранить / Отправить в Excel</button>
+      <button class="btn btn-outline" onclick="openLoadModal()">📂 Открыть сохранённую оценку</button>
+    </div>
+  </div>
+
+  <!-- JOINT MODE: VISIT STEP-BY-STEP -->
+  <div class="screen" id="screen-joint-visit">
+    <div class="card">
+      <div class="card-title">
+        <span id="visitStepLabel">Новая торговая точка</span>
+        <span class="badge badge-na" id="visitStepPct">—</span>
+      </div>
+      <label for="inpTtName">Название торговой точки *</label>
+      <input type="text" id="inpTtName" placeholder="Например: Магазин «Продукты у дома», ул. Ленина, 12" oninput="onTtNameInput()">
+
+      <div class="block-pills" id="blockPills">
+        <div class="block-pill active" data-b="0" onclick="selectBlock(0)">1. Подготовка</div>
+        <div class="block-pill" data-b="1" onclick="selectBlock(1)">2. Зал и полка</div>
+        <div class="block-pill" data-b="2" onclick="selectBlock(2)">3. ЛПР и сбыт</div>
+        <div class="block-pill" data-b="3" onclick="selectBlock(3)">4. Итог визита</div>
+      </div>
+
+      <div id="blockCriteriaContainer"></div>
+
+
+      <label for="inpTtComment">Комментарий по торговой точке</label>
+      <input type="text" id="inpTtComment" placeholder="Особенности точки, замечания, детали..." oninput="onTtCommentInput()">
+
+      <label>Фотографии торговой точки (<span id="visitPhotoCount">0</span>)</label>
+      <div class="photo-box">
+        <div class="photo-actions">
+          <button type="button" class="btn btn-outline btn-sm" onclick="startAuditCamera('visit')">📷 Сделать фото</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            🖼️ Из галереи
+            <input type="file" id="inpVisitGallery" accept="image/*" multiple style="display:none;" onchange="handleVisitPhotoUpload(event)">
+          </label>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:7px;">На iPhone откроется камера или выбор снимка. Разрешите доступ к камере и фотографиям, если появится запрос.</div>
+        <div class="photo-grid" id="visitPhotosGrid"></div>
+      </div>
+
+      <div class="row-2" style="margin-top:6px;">
+        <button class="btn btn-secondary" onclick="prevStepInVisit()">← Назад</button>
+        <button class="btn btn-primary" id="nextBlockBtn" onclick="nextStepInVisit()">Следующий блок →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOINT MODE: ALL VISITS FOR ACTIVE EMPLOYEE -->
+  <div class="screen" id="screen-joint-visits">
+    <div class="card">
+      <div class="card-title">
+        <span>Точки сотрудника (<span id="visitsTotalBadge">0</span>)</span>
+        <button class="btn btn-primary btn-sm" onclick="startNewVisitFlow()">+ Новая ТТ</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">Нажмите на любую торговую точку, чтобы вернуться и изменить ответы или название.</p>
+      <div id="allVisitsList"></div>
+    </div>
+    <button class="btn btn-accent" onclick="openEvaluationScreen()">📊 Произвести оценку сотрудника</button>
+  </div>
+
+  <!-- JOINT MODE: EVALUATION & COACHING REPORT -->
+  <div class="screen" id="screen-joint-eval">
+    <div class="emp-tabs" id="evalEmpTabsBar"></div>
+
+    <div class="score-hero">
+      <div style="font-size:13px;opacity:0.9;" id="evalEmpLabel">Сотрудник не указан</div>
+      <div class="score-big" id="evalTotalPct">—</div>
+      <div class="score-level" id="evalLevelBadge">Недостаточно данных</div>
+      <div style="font-size:12px;opacity:0.85;margin-top:8px;" id="evalVisitsMeta">Оценено ТТ: 0</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Оценка по критериям и обратная связь</div>
+      <div id="evalCriteriaBreakdown"></div>
+
+      <div id="evalOverallBottomBox" style="margin-top:14px;padding:14px;border-radius:12px;background:#F8FAFC;border:1.5px solid var(--primary);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:15px;font-weight:800;color:var(--primary);">ОБЩАЯ ИТОГОВАЯ ОЦЕНКА</span>
+          <span class="badge badge-na" id="evalBottomPctBadge">—</span>
+        </div>
+        <div style="font-size:14px;font-weight:700;color:#0F172A;margin-bottom:4px;" id="evalBottomLevelTitle">Недостаточно данных</div>
+        <div style="font-size:13px;color:#334155;" id="evalBottomFeedback">Заполните хотя бы одну торговую точку, чтобы сформировать общий вывод.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Итоги сопровождения и коучинг</div>
+
+      <label for="inpStrengths">Сильные стороны (что делал хорошо)</label>
+      <textarea id="inpStrengths" placeholder="Отметьте сильные действия сотрудника во время визитов..." oninput="syncCoaching()"></textarea>
+
+      <label for="inpGrowthAreas">Зоны развития (1–2 конкретных навыка на отработку)</label>
+      <textarea id="inpGrowthAreas" placeholder="Например: 1) Фиксация договорённостей в ежедневнике; 2) Предложение новинок сверх потребности..." oninput="syncCoaching()"></textarea>
+
+      <label for="inpAgreements">Договорённости с ТП (сроки исправления)</label>
+      <textarea id="inpAgreements" placeholder="Что и к какому сроку должен выполнить сотрудник..." oninput="syncCoaching()"></textarea>
+    </div>
+
+    <button class="btn btn-accent" onclick="openSaveMenuModal('joint')">💾 Сохранить / Отправить в Excel</button>
+    <button class="btn btn-secondary" onclick="showScreen('joint-visits')">← Вернуться к списку визитов</button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODE 2: FREE TERRITORY AUDIT (UNLIMITED OUTLETS)          -->
+  <!-- ========================================================= -->
+  <div class="screen" id="screen-territory">
+    <div class="card">
+      <div class="card-title">Основная информация по аудиту территории</div>
+
+      <div class="row-2">
+        <div>
+          <label for="terrDate">Дата *</label>
+          <input type="date" id="terrDate" onchange="syncTerritoryMeta()">
+        </div>
+        <div>
+          <label for="terrArea">Территория *</label>
+          <input type="text" id="terrArea" placeholder="Например: Северный район / Город" oninput="syncTerritoryMeta()">
+        </div>
+      </div>
+
+      <label for="terrParticipants">Участники *</label>
+      <input type="text" id="terrParticipants" placeholder="ФИО участников аудита через запятую" oninput="syncTerritoryMeta()">
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Торговые точки (<span id="terrOutletCount">0</span>)</span>
+        <button class="btn btn-primary btn-sm" onclick="addTerritoryOutlet()">+ Добавить ТТ</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">
+        Количество торговых точек не ограничено. Заполните название, адрес и задание по каждой точке.
+      </p>
+      <div id="terrOutletsList"></div>
+      <button class="btn btn-outline" onclick="addTerritoryOutlet()">+ Добавить ещё торговую точку</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Итоги аудита территории</div>
+      <button class="btn btn-accent" onclick="openSaveMenuModal('territory')">💾 Сохранить Аудит в Excel / Отправить</button>
+      <button class="btn btn-outline" onclick="openLoadModal()">📂 Открыть сохранённый аудит</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAVIGATION (ACTIVE IN JOINT AUDIT MODE) -->
+<div class="bottom-nav" id="jointBottomNav">
+  <button class="nav-btn active" id="nav-joint-start" onclick="showScreen('joint-start')">
+    <span class="ico">👥</span>
+    <span>Команда</span>
+  </button>
+  <button class="nav-btn" id="nav-joint-visit" onclick="startNewVisitFlow()">
+    <span class="ico">🏪</span>
+    <span>Визит</span>
+  </button>
+  <button class="nav-btn" id="nav-joint-visits" onclick="showScreen('joint-visits')">
+    <span class="ico">📋</span>
+    <span>Точки</span>
+  </button>
+  <button class="nav-btn" id="nav-joint-eval" onclick="openEvaluationScreen()">
+    <span class="ico">📊</span>
+    <span>Оценка</span>
+  </button>
+</div>
+
+<!-- MODAL: SAVE / SHARE EXCEL -->
+<div class="modal-backdrop" id="saveModal" onclick="backdropClose(event, 'saveModal')">
+  <div class="modal-sheet">
+    <div class="card-title">
+      <span id="saveModalTitle">Сохранение и отправка</span>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('saveModal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-top:0;" id="saveModalDesc">
+      Формируется табличный файл Excel (<b>.xlsx</b>).
+    </p>
+
+    <button class="btn btn-primary" onclick="exportAndSavePackage()">📦 Сохранить Excel + фотографии (.zip)</button>
+    <button class="btn btn-accent" onclick="sharePackageViaSystem()">📤 Отправить отчёт с фотографиями</button>
+    <button class="btn btn-outline" onclick="sendViaEmail()">✉️ Отправить почтой — выбрать приложение</button>
+    <button class="btn btn-outline" onclick="exportAndSaveExcel()">📥 Только таблица Excel (.xlsx)</button>
+    <button class="btn btn-danger-soft" onclick="clearCurrentAuditPhotos()">🗑️ Очистить фотографии этого аудита с телефона</button>
+    <p style="font-size:11px;color:var(--muted);margin:7px 0 0;">Очищайте фото только после того, как убедились, что ZIP-архив с Excel и фотографиями отправлен на компьютер.</p>
+
+    <div id="shareFallbackBox" style="display:none;margin-top:10px;padding:12px;background:#F8FAFC;border-radius:12px;border:1px solid var(--border);">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Отчёт с Excel и фотографиями сохранён. Для отправки выберите приложение:</div>
+      <div class="row-2">
+        <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="sendViaWhatsApp()">WhatsApp</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="sendViaTelegram()">Telegram</button>
+      </div>
+      <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="sendViaEmail()">✉️ Почта (Email)</button>
+    </div>
+  </div>
+</div>
+<!-- MODAL: LOAD / OPEN SAVED AUDIT OR EVALUATION -->
+<div class="modal-backdrop" id="loadModal" onclick="backdropClose(event, 'loadModal')">
+  <div class="modal-sheet">
+    <div class="card-title">
+      <span>Открыть сохранённый аудит / оценку</span>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('loadModal')">✕</button>
+    </div>
+
+    <label class="btn btn-outline" style="cursor:pointer;">
+      📁 Открыть файл с устройства (.xlsx / .json)
+      <input type="file" id="fileUploadInput" accept=".xlsx,.xls,.json" style="display:none;" onchange="handleFileUpload(event)">
+    </label>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 8px;">
+      <div style="font-size:13px;font-weight:700;">Сохранённые на этом устройстве:</div>
+      <button id="clearSavedArchiveBtn" class="btn btn-danger-soft btn-sm" style="display:none;white-space:nowrap;" onclick="deleteAllArchiveItems()">Очистить весь список</button>
+    </div>
+    <div id="savedArchiveList"></div>
+  </div>
+</div>
+
+<!-- MODAL: MAIN MENU -->
+<div class="modal-backdrop" id="menuModal" onclick="backdropClose(event, 'menuModal')">
+  <div class="modal-sheet">
+    <div class="card-title"><span>Главное меню</span><button class="btn btn-secondary btn-sm" onclick="closeModal('menuModal')">✕</button></div>
+    <button class="btn btn-primary" onclick="openModeChoice('start')">▶ Перейти</button>
+    <button class="btn btn-outline" onclick="openModeChoice('saved')">📂 Просмотр сохранённых аудитов</button>
+    <button class="btn btn-outline" onclick="openSettingsModal()">⚙️ Настройки</button>
+    <button class="btn btn-outline" onclick="openHelpModal()">❔ Справка</button>
+    <div style="height:12px"></div>
+    <button class="btn btn-danger-soft" onclick="saveAllAndExit()">↪ Выйти и сохранить</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modeChoiceModal" onclick="backdropClose(event, 'modeChoiceModal')">
+  <div class="modal-sheet">
+    <div class="card-title"><button class="btn btn-secondary btn-sm" onclick="backToMainMenu()">← Главное меню</button><span id="modeChoiceTitle">Выберите тип аудита</span></div>
+    <button class="btn btn-primary" onclick="chooseModeAction('joint')">👥 Совместный аудит</button>
+    <button class="btn btn-outline" onclick="chooseModeAction('territory')">🗺️ Аудит территории</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settingsModal" onclick="backdropClose(event, 'settingsModal')">
+  <div class="modal-sheet">
+    <div class="card-title"><button class="btn btn-secondary btn-sm" onclick="backToMainMenu()">← Главное меню</button><span>Настройки</span></div>
+    <div class="card" style="margin:0 0 12px;">
+      <div class="card-title">🎨 Тема оформления</div>
+      <div class="row-2">
+        <button class="btn btn-outline" id="themeLightBtn" onclick="setAppTheme('light')">☀️ Светлая</button>
+        <button class="btn btn-outline" id="themeDarkBtn" onclick="setAppTheme('dark')">🌙 Тёмная</button>
+      </div>
+    </div>
+    <div class="card" style="margin:0;">
+      <div class="card-title">🔊 Звук нажатия кнопок</div>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;">
+        <input type="checkbox" id="uiSoundEnabled" onchange="updateSoundSettings()" style="width:20px;height:20px;"> Включить звук
+      </label>
+      <label for="uiSoundVolume" style="display:block;margin-top:12px;">Громкость</label>
+      <input type="range" id="uiSoundVolume" min="0" max="100" value="25" oninput="updateSoundSettings(false)" style="width:100%;">
+      <div style="font-size:12px;color:var(--muted);">Лёгкий короткий звук при нажатии кнопок. При вводе текста звуков нет.</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="helpModal" onclick="backdropClose(event, 'helpModal')">
+  <div class="modal-sheet">
+    <div class="card-title"><button class="btn btn-secondary btn-sm" onclick="backToMainMenu()">← Главное меню</button><span>Справка</span></div>
+    <div class="card" style="margin:0 0 12px;">
+      <div class="card-title">1. Информация о приложении</div>
+      <p style="font-size:14px;line-height:1.55;margin:6px 0;">«Аудит» — приложение для проведения полевых проверок торговых точек и оценки работы торговых представителей. Поддерживает два режима: совместный аудит с ТП и аудит территории.</p>
+      <p style="font-size:14px;line-height:1.55;margin:6px 0;">Основные возможности: заполнение данных по визитам и торговым точкам, оценка и комментарии, фотосъёмка с привязкой к точкам, сохранение аудитов на телефоне, просмотр архива и формирование Excel-отчёта вместе с фотографиями в ZIP-архиве. Отчёт можно сохранить на устройство или отправить через установленное приложение.</p>
+    </div>
+    <div class="card" style="margin:0;">
+      <div class="card-title">2. Обратная связь</div>
+      <p style="font-size:13px;color:var(--muted);">Откроется почтовое приложение с уже указанным адресом получателя. Отправить письмо можно из вашей личной почты.</p>
+      <button class="btn btn-primary" onclick="sendFeedbackEmail()">✉️ Написать разработчику</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PHOTO PREVIEW -->
+<div class="modal-backdrop" id="photoPreviewModal" onclick="backdropClose(event, 'photoPreviewModal')">
+  <div class="modal-sheet">
+    <div class="card-title">
+      <span id="photoPreviewCaption">Фото торговой точки</span>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('photoPreviewModal')">✕</button>
+    </div>
+    <img id="photoPreviewImg" src="" alt="Фото ТТ" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px;background:#0F172A;">
+  </div>
+</div>
+
+<div class="modal-backdrop audit-camera-fullscreen" id="auditCameraModal" style="display:none;z-index:300;" onclick="if(event.target===this) closeAuditCamera()">
+  <div class="audit-camera-screen">
+    <div class="audit-camera-topbar">
+      <span>Фото торговой точки</span>
+      <button type="button" class="audit-camera-close" onclick="closeAuditCamera()">✕</button>
+    </div>
+    <video id="auditCameraVideo" autoplay playsinline muted></video>
+    <div id="auditCameraZoom" class="audit-camera-zoom" style="display:none;">
+      <span>−</span><input id="auditCameraZoomSlider" type="range" min="1" max="1" step="0.1" value="1" aria-label="Приближение камеры"><span>+</span><b id="auditCameraZoomValue">1×</b>
+    </div>
+    <canvas id="auditCameraCanvas" style="display:none;"></canvas>
+    <div id="auditCameraError" style="display:none;color:#FCA5A5;font-size:13px;padding:8px 14px;"></div>
+    <div class="audit-camera-controls">
+      <button type="button" class="audit-camera-cancel" onclick="closeAuditCamera()">Отмена</button>
+      <button type="button" class="audit-camera-shutter" id="auditCameraShoot" onclick="captureAuditPhoto()" aria-label="Снять фото"><span></span></button>
+      <span class="audit-camera-hint">Снять</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==========================================
+// CRITERIA & REFERENCE DATA
+// ==========================================
+const BLOCKS = [
+  {
+    id: 0,
+    title: "Блок 1. Подготовка к визиту",
+    criteria: [
+      {
+        id: "c1",
+        short: "1. Цель визита, остатки и план продаж",
+        text: "Знает цель визита, остатки и план продаж по точке",
+        fb: [
+          "Не готовится к визитам: не владеет цифрами по территории, остаткам и целям продаж.",
+          "Слабо знает показатели точек: ориентируется в ситуации выборочно.",
+          "Удовлетворительно владеет информацией по территории, но по части точек цели размыты.",
+          "Хорошо подготовлен к визитам: знает текущие остатки, потенциал точек и задачи по продажам."
+        ]
+      },
+      {
+        id: "c2",
+        short: "2. Ситуация по ДЗ и стоп-листам",
+        text: "Владеет ситуацией по дебиторской задолженности (ДЗ) и стоп-листам",
+        fb: [
+          "Не контролирует ДЗ и стоп-листы перед визитом — высокий риск срыва отгрузок.",
+          "Контролирует ДЗ нерегулярно, упускает сроки оплат по части клиентов.",
+          "В целом знает ситуацию по оплатам, но иногда не сверяет статус ДЗ до переговоров.",
+          "Чётко контролирует финансовую дисциплину: знает суммы, сроки и стоп-листы по ТТ."
+        ]
+      }
+    ]
+  },
+  {
+    id: 1,
+    title: "Блок 2. Торговый зал и полка",
+    criteria: [
+      {
+        id: "c3",
+        short: "3. Начало визита (приветствие, контакт)",
+        text: "Правильно начинает визит (приветствие, установление контакта)",
+        fb: [
+          "Нарушает стандарт начала визита: не устанавливает контакт с персоналом.",
+          "Начинает визит формально или без приветствия; важно выработать привычку открывать визит контактом.",
+          "Большинство визитов начинает корректно, но при спешке иногда пропускает контакт.",
+          "Грамотно открывает визит и быстро устанавливает рабочий контакт с персоналом."
+        ]
+      },
+      {
+        id: "c4",
+        short: "4. Аудит полки (сроки, ценники, остатки)",
+        text: "Проводит аудит полки (проверяет сроки годности, ценники, остатки)",
+        fb: [
+          "Не проводит осмотр полки до переговоров — заказ формируется вслепую.",
+          "Осматривает полку поверхностно, упускает ценники, сроки или остатки.",
+          "Проводит базовый аудит полки, но стоит внимательнее проверять сроки и ценники.",
+          "Системно проводит сторчек перед заказом: фиксирует остатки, ценники и сроки."
+        ]
+      },
+      {
+        id: "c5",
+        short: "5. Выкладка / планограмма",
+        text: "Знает и реализует принцип выкладки / планограмму",
+        fb: [
+          "Не знает стандарты выкладки и не работает с полочным пространством.",
+          "Слабо применяет стандарты мерчендайзинга: выкладка хаотична, фейсинги не отработаны.",
+          "Знает принципы выкладки и применяет в ключевых точках, но местами не дорабатывает.",
+          "Уверенно знает планограмму и последовательно добивается правильной выкладки."
+        ]
+      }
+    ]
+  },
+  {
+    id: 2,
+    title: "Блок 3. Переговоры и продажа (ЛПР)",
+    criteria: [
+      {
+        id: "c6",
+        short: "6. Знает ЛПР в точке",
+        text: "Знает ЛПР (лицо, принимающее решение) в торговой точке",
+        fb: [
+          "Не владеет информацией об ЛПР в торговых точках.",
+          "Знает ЛПР только в части магазинов, в остальных не выяснил ответственных.",
+          "Знает большинство ЛПР на маршруте, но по ряду точек нужно актуализировать контакты.",
+          "Хорошо знает структуру принятия решений и ЛПР в каждой торговой точке."
+        ]
+      },
+      {
+        id: "c7",
+        short: "7. ЛПР знает и лоялен к агенту",
+        text: "ЛПР знает торгового представителя и лоялен к нему",
+        fb: [
+          "Клиенты практически не знают агента — отсутствует регулярная коммуникация.",
+          "Большинство ЛПР слабо помнят агента: нужно активно представляться и выстраивать контакт.",
+          "Основная часть клиентов знает агента и идёт на контакт; есть потенциал роста доверия.",
+          "ЛПР лично знают агента и доверяют ему, что даёт сильную базу для развития продаж."
+        ]
+      },
+      {
+        id: "c8",
+        short: "8. Предлагает сверх потребности / новинки",
+        text: "Предлагает товар сверх потребности / новинки / акции",
+        fb: [
+          "Работает в режиме «сборщика заказов»: не предлагает новинки, акции и допродажи.",
+          "Попытки допродаж единичны; нужно готовить конкретное предложение по расширению матрицы.",
+          "Старается предлагать доп. позиции и акции, но при возражениях быстро отступает.",
+          "Активно развивает объём и матрицу: аргументированно предлагает новинки и допродажи."
+        ]
+      }
+    ]
+  },
+  {
+    id: 3,
+    title: "Блок 4. Завершение визита",
+    criteria: [
+      {
+        id: "c9",
+        short: "9. Договорённость о след. визите и ежедневник",
+        text: "Договорённость о следующем визите и фиксация в ежедневнике",
+        fb: [
+          "Завершает визит без договорённостей и фиксации в ежедневнике.",
+          "Редко фиксирует итоги и дату следующего визита в ежедневнике; задачи теряются.",
+          "В большинстве точек проговаривает дату следующего визита, но не всегда фиксирует в ежедневнике.",
+          "Чётко резюмирует итоги, договаривается о следующем визите и фиксирует в ежедневнике."
+        ]
+      },
+      {
+        id: "c10",
+        short: "10. Заказы формирует самостоятельно",
+        text: "Заказы формирует самостоятельно",
+        fb: [
+          "В большинстве точек заказы диктует клиент; нужно предлагать готовый расчётный заказ.",
+          "Заказы формирует самостоятельно лишь в части точек; стоит усилить экспертность.",
+          "Чаще сам формирует заказ на базе остатков, но в ряде ТТ уступает инициативу.",
+          "Самостоятельно формирует рекомендованный заказ на базе аудита — хозяин территории."
+        ]
+      }
+    ]
+  }
+];
+
+const ALL_CRITERIA = BLOCKS.flatMap(b => b.criteria);
+
+// ==========================================
+// STATE & STORAGE
+// ==========================================
+const STORAGE_KEY_JOINT = "audit_app_joint_v4";
+const STORAGE_KEY_TERR = "audit_app_terr_v4";
+const STORAGE_KEY_ARCHIVE = "audit_app_archive_v4";
+
+function genId(prefix = "id") {
+  return prefix + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+}
+
+function makeEmployee(name = "") {
+  return {
+    id: genId("emp"),
+    empName: name,
+    visits: [],
+    strengths: "",
+    growthAreas: "",
+    agreements: "",
+    editingVisitId: null,
+    activeBlockIdx: 0
+  };
+}
+
+let jointState = {
+  id: genId("joint"),
+  date: new Date().toISOString().slice(0, 10),
+  route: "",
+  supervisor: "",
+  activeEmpIdx: 0,
+  employees: [makeEmployee("")]
+};
+
+let terrState = {
+  id: genId("terr"),
+  date: new Date().toISOString().slice(0, 10),
+  participants: "",
+  territory: "",
+  outlets: [
+    { id: genId("tt"), name: "", address: "", task: "", photos: [] }
+  ]
+};
+
+let currentMode = "home"; // "home" | "joint" | "territory"
+let activeScreen = "home";
+let saveContextMode = "joint";
+let archiveFilterMode = null;
+let modeChoiceAction = "start";
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+// Native Android SAF save dialog and system share chooser status callback.
+window.onAndroidAuditFileStatus = function(success, message) {
+  showToast(message || (success ? "Готово" : "Операция отменена"));
+};
+
+
+const AUDIT_DB_NAME = "field_audit_local_db";
+const AUDIT_DB_VERSION = 1;
+let auditDbPromise = null;
+let persistQueue = Promise.resolve();
+
+function openAuditDb() {
+  if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB недоступна"));
+  if (!auditDbPromise) {
+    auditDbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(AUDIT_DB_NAME, AUDIT_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("states")) db.createObjectStore("states");
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Не удалось открыть локальную базу"));
+    });
+  }
+  return auditDbPromise;
+}
+
+async function idbGet(key) {
+  const db = await openAuditDb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("states", "readonly").objectStore("states").get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbPut(key, value) {
+  const db = await openAuditDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("states", "readwrite");
+    tx.objectStore("states").put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error("Ошибка записи"));
+  });
+}
+
+function persistState() {
+  // Queue snapshots so rapid edits cannot overwrite newer data with older state.
+  const snapshot = {
+    joint: JSON.parse(JSON.stringify(jointState)),
+    territory: JSON.parse(JSON.stringify(terrState)),
+    savedAt: new Date().toISOString()
+  };
+  persistQueue = persistQueue.then(() => idbPut("currentAudit", snapshot)).catch(() => {
+    // Compatibility fallback for WebViews without IndexedDB.
+    try {
+      localStorage.setItem(STORAGE_KEY_JOINT, JSON.stringify(snapshot.joint));
+      localStorage.setItem(STORAGE_KEY_TERR, JSON.stringify(snapshot.territory));
+    } catch (e) {
+      showToast("Не удалось сохранить данные. Освободите память устройства и повторите.");
+    }
+  });
+  return persistQueue;
+}
+
+async function loadPersistedState() {
+  let parsedJ = null, parsedT = null;
+  try {
+    const saved = await idbGet("currentAudit");
+    if (saved) { parsedJ = saved.joint; parsedT = saved.territory; }
+  } catch (e) {}
+  if (!parsedJ) { try { parsedJ = JSON.parse(localStorage.getItem(STORAGE_KEY_JOINT) || "null"); } catch (e) {} }
+  if (!parsedT) { try { parsedT = JSON.parse(localStorage.getItem(STORAGE_KEY_TERR) || "null"); } catch (e) {} }
+  if (parsedJ && Array.isArray(parsedJ.employees) && parsedJ.employees.length > 0) {
+    jointState = { ...jointState, ...parsedJ };
+    jointState.activeEmpIdx = Math.min(Math.max(0, jointState.activeEmpIdx || 0), jointState.employees.length - 1);
+  }
+  if (parsedT) {
+    terrState = { ...terrState, ...parsedT,
+      outlets: Array.isArray(parsedT.outlets) && parsedT.outlets.length > 0
+        ? parsedT.outlets : [{ id: genId("tt"), name: "", address: "", task: "", photos: [] }] };
+  }
+  // Migrate existing LocalStorage audits (including photos) into IndexedDB.
+  if (parsedJ || parsedT) await persistState();
+}
+
+function getActiveEmp() {
+  if (!jointState.employees.length) {
+    jointState.employees = [makeEmployee("")];
+    jointState.activeEmpIdx = 0;
+  }
+  return jointState.employees[jointState.activeEmpIdx];
+}
+
+// ==========================================
+// NAVIGATION & MODES
+// ==========================================
+function showScreen(screenId) {
+  activeScreen = screenId;
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + screenId).classList.add("active");
+
+  const bottomNav = document.getElementById("jointBottomNav");
+  const backBtn = document.getElementById("topBackBtn");
+  const titleEl = document.getElementById("topTitle");
+
+  if (screenId === "home") {
+    currentMode = "home";
+    bottomNav.classList.remove("visible");
+    backBtn.style.display = "none";
+    titleEl.textContent = "Полевой аудит";
+  } else if (screenId.startsWith("joint-")) {
+    currentMode = "joint";
+    bottomNav.classList.add("visible");
+    backBtn.style.display = "inline-flex";
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    const navEl = document.getElementById("nav-" + screenId);
+    if (navEl) navEl.classList.add("active");
+
+    if (screenId === "joint-start") {
+      titleEl.textContent = "Совместный аудит";
+      renderJointStartScreen();
+    } else if (screenId === "joint-visit") {
+      titleEl.textContent = "Заполнение визита";
+      renderVisitScreen();
+    } else if (screenId === "joint-visits") {
+      titleEl.textContent = "Торговые точки";
+      renderVisitsListScreen();
+    } else if (screenId === "joint-eval") {
+      titleEl.textContent = "Оценка сотрудника";
+      renderEvaluationScreen();
+    }
+  } else if (screenId === "territory") {
+    currentMode = "territory";
+    bottomNav.classList.remove("visible");
+    backBtn.style.display = "inline-flex";
+    titleEl.textContent = "Аудит территории";
+    renderTerritoryScreen();
+  }
+
+  updateTopBarSubtitle();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function enterJointAuditMode() {
+  hydrateJointInputs();
+  showScreen("joint-start");
+}
+
+function enterTerritoryAuditMode() {
+  hydrateTerritoryInputs();
+  showScreen("territory");
+}
+
+function returnToMainMenu() {
+  persistState();
+  showScreen("home");
+}
+
+function goBackSmart() {
+  if (activeScreen === "joint-visit") {
+    prevStepInVisit();
+  } else if (activeScreen === "joint-visits" || activeScreen === "joint-eval") {
+    showScreen("joint-start");
+  } else {
+    showScreen("home");
+  }
+}
+
+function updateTopBarSubtitle() {
+  const subEl = document.getElementById("topSub");
+  if (currentMode === "home") {
+    subEl.textContent = "Выберите тип аудита";
+  } else if (currentMode === "joint") {
+    const emp = getActiveEmp();
+    const who = emp.empName ? emp.empName : `Сотрудник №${jointState.activeEmpIdx + 1}`;
+    subEl.textContent = `Совместный • ${who} • ТТ: ${emp.visits.length}`;
+  } else {
+    subEl.textContent = `Территория: ${terrState.territory || "не указана"} • ТТ: ${terrState.outlets.length}`;
+  }
+}
+
+// ==========================================
+// MODE 1: JOINT AUDIT (MULTI-EMPLOYEE)
+// ==========================================
+function hydrateJointInputs() {
+  const emp = getActiveEmp();
+  document.getElementById("inpEmpName").value = emp.empName || "";
+  document.getElementById("inpDate").value = jointState.date || new Date().toISOString().slice(0, 10);
+  document.getElementById("inpRoute").value = jointState.route || "";
+  document.getElementById("inpSupervisor").value = jointState.supervisor || "";
+  document.getElementById("inpStrengths").value = emp.strengths || "";
+  document.getElementById("inpGrowthAreas").value = emp.growthAreas || "";
+  document.getElementById("inpAgreements").value = emp.agreements || "";
+}
+
+function syncEmpMeta() {
+  const emp = getActiveEmp();
+  emp.empName = document.getElementById("inpEmpName").value.trim();
+  persistState();
+  renderEmpTabs("empTabsBar");
+  updateTopBarSubtitle();
+}
+
+function syncSharedJointMeta() {
+  jointState.date = document.getElementById("inpDate").value;
+  jointState.route = document.getElementById("inpRoute").value.trim();
+  jointState.supervisor = document.getElementById("inpSupervisor").value.trim();
+  persistState();
+}
+
+function syncCoaching() {
+  const emp = getActiveEmp();
+  emp.strengths = document.getElementById("inpStrengths").value;
+  emp.growthAreas = document.getElementById("inpGrowthAreas").value;
+  emp.agreements = document.getElementById("inpAgreements").value;
+  persistState();
+}
+
+function addEmployeeProfile() {
+  jointState.employees.push(makeEmployee(""));
+  jointState.activeEmpIdx = jointState.employees.length - 1;
+  persistState();
+  hydrateJointInputs();
+  renderJointStartScreen();
+  updateTopBarSubtitle();
+  showToast("Добавлен новый сотрудник");
+  setTimeout(() => document.getElementById("inpEmpName").focus(), 100);
+}
+
+function switchEmployee(idx) {
+  if (idx < 0 || idx >= jointState.employees.length) return;
+  jointState.activeEmpIdx = idx;
+  persistState();
+  hydrateJointInputs();
+  if (activeScreen === "joint-eval") {
+    renderEvaluationScreen();
+  } else {
+    renderJointStartScreen();
+  }
+  updateTopBarSubtitle();
+}
+
+function removeCurrentEmployee() {
+  if (jointState.employees.length <= 1) {
+    showToast("Должен остаться хотя бы один сотрудник");
+    return;
+  }
+  const emp = getActiveEmp();
+  const label = emp.empName || `Сотрудник №${jointState.activeEmpIdx + 1}`;
+  if (!confirm(`Удалить сотрудника «${label}» и его визиты?`)) return;
+  jointState.employees.splice(jointState.activeEmpIdx, 1);
+  jointState.activeEmpIdx = Math.max(0, jointState.activeEmpIdx - 1);
+  persistState();
+  hydrateJointInputs();
+  renderJointStartScreen();
+  updateTopBarSubtitle();
+  showToast("Сотрудник удалён");
+}
+
+function renderEmpTabs(containerId) {
+  const bar = document.getElementById(containerId);
+  if (!bar) return;
+  bar.innerHTML = jointState.employees.map((e, idx) => {
+    const label = e.empName ? e.empName : `ТП №${idx + 1}`;
+    const activeCls = idx === jointState.activeEmpIdx ? "active" : "";
+    return `<button type="button" class="emp-tab ${activeCls}" onclick="switchEmployee(${idx})">${escapeHtml(label)} (${e.visits.length})</button>`;
+  }).join("");
+}
+
+function renderJointStartScreen() {
+  const emp = getActiveEmp();
+  document.getElementById("empTabsCount").textContent = jointState.employees.length;
+  renderEmpTabs("empTabsBar");
+
+  document.getElementById("activeEmpSummaryName").textContent = emp.empName || `Сотрудник №${jointState.activeEmpIdx + 1}`;
+  const rmBtn = document.getElementById("btnRemoveEmp");
+  rmBtn.style.display = jointState.employees.length > 1 ? "inline-flex" : "none";
+
+  document.getElementById("startVisitCount").textContent = emp.visits.length;
+  const box = document.getElementById("startRecentVisits");
+  if (!emp.visits.length) {
+    box.innerHTML = `<div class="empty-state">Пока нет добавленных торговых точек. Нажмите «+ Добавить торговую точку».</div>`;
+    return;
+  }
+  const recent = emp.visits.slice(-3).reverse();
+  box.innerHTML = recent.map((v, revIdx) => {
+    const realIdx = emp.visits.length - 1 - revIdx;
+    const pct = calcVisitPercent(v);
+    const badgeCls = pct === null ? "badge-na" : pct > 70 ? "badge-good" : pct > 30 ? "badge-mid" : "badge-low";
+    return `
+      <div class="visit-item">
+        <div class="visit-item-main" onclick="editVisitById('${v.id}', 0)">
+          <div class="visit-name">${realIdx + 1}. ${escapeHtml(v.ttName || "Без названия")}</div>
+          <div class="visit-meta">Нажмите для редактирования</div>
+        </div>
+        <span class="badge ${badgeCls}">${pct === null ? "—" : pct + "%"}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function startNewVisitFlow() {
+  const emp = getActiveEmp();
+  if (!emp.empName) {
+    showToast("Сначала укажите имя сотрудника");
+    showScreen("joint-start");
+    document.getElementById("inpEmpName").focus();
+    return;
+  }
+  const newVisit = {
+    id: genId("v"),
+    ttName: "",
+    comment: "",
+    photos: [],
+    answers: {}
+  };
+  emp.visits.push(newVisit);
+  emp.editingVisitId = newVisit.id;
+  emp.activeBlockIdx = 0;
+  persistState();
+  showScreen("joint-visit");
+  setTimeout(() => document.getElementById("inpTtName").focus(), 120);
+}
+
+function editVisitById(visitId, blockIdx = 0) {
+  const emp = getActiveEmp();
+  const found = emp.visits.find(v => v.id === visitId);
+  if (!found) return;
+  emp.editingVisitId = found.id;
+  emp.activeBlockIdx = blockIdx;
+  persistState();
+  showScreen("joint-visit");
+}
+
+function getEditingVisit() {
+  const emp = getActiveEmp();
+  if (!emp.editingVisitId && emp.visits.length > 0) {
+    emp.editingVisitId = emp.visits[emp.visits.length - 1].id;
+  }
+  return emp.visits.find(v => v.id === emp.editingVisitId) || null;
+}
+
+function calcVisitPercent(visit) {
+  let da = 0, net = 0;
+  ALL_CRITERIA.forEach(c => {
+    const val = visit.answers[c.id];
+    if (val === "Да") da++;
+    else if (val === "Нет") net++;
+  });
+  const denom = da + net;
+  if (denom === 0) return null;
+  return Math.round((da / denom) * 100);
+}
+
+function renderVisitScreen() {
+  const emp = getActiveEmp();
+  const v = getEditingVisit();
+  if (!v) {
+    showScreen("joint-visits");
+    return;
+  }
+  const idx = emp.visits.findIndex(x => x.id === v.id);
+  if (!Array.isArray(v.photos)) v.photos = [];
+  document.getElementById("visitStepLabel").textContent = `Визит №${idx + 1} из ${emp.visits.length}`;
+  document.getElementById("inpTtName").value = v.ttName || "";
+  document.getElementById("inpTtComment").value = v.comment || "";
+  renderVisitPhotosGrid(v, idx);
+
+  const pct = calcVisitPercent(v);
+  const pctBadge = document.getElementById("visitStepPct");
+  if (pct === null) {
+    pctBadge.textContent = "—";
+    pctBadge.className = "badge badge-na";
+  } else {
+    pctBadge.textContent = pct + "%";
+    pctBadge.className = "badge " + (pct > 70 ? "badge-good" : pct > 30 ? "badge-mid" : "badge-low");
+  }
+
+  document.querySelectorAll(".block-pill").forEach(pill => {
+    const bIdx = Number(pill.dataset.b);
+    pill.classList.toggle("active", bIdx === emp.activeBlockIdx);
+    const blockCrits = BLOCKS[bIdx].criteria;
+    const allAnswered = blockCrits.every(c => !!v.answers[c.id]);
+    pill.classList.toggle("done", allAnswered);
+  });
+
+  const block = BLOCKS[emp.activeBlockIdx];
+  const container = document.getElementById("blockCriteriaContainer");
+  container.innerHTML = `<div style="font-size:13px;font-weight:700;color:var(--primary-light);margin-bottom:8px;">${block.title}</div>`;
+
+  block.criteria.forEach(c => {
+    const cur = v.answers[c.id] || "";
+    const card = document.createElement("div");
+    card.className = "crit-card";
+    card.innerHTML = `
+      <div class="crit-text">${c.text}</div>
+      <div class="ans-group">
+        <button type="button" class="ans-btn ${cur === "Да" ? "sel-da" : ""}" onclick="setAnswer('${c.id}', 'Да')">✓ Да</button>
+        <button type="button" class="ans-btn ${cur === "Нет" ? "sel-net" : ""}" onclick="setAnswer('${c.id}', 'Нет')">✕ Нет</button>
+        <button type="button" class="ans-btn ${cur === "Н/П" ? "sel-np" : ""}" onclick="setAnswer('${c.id}', 'Н/П')">Н/П</button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  const nextBtn = document.getElementById("nextBlockBtn");
+  nextBtn.textContent = emp.activeBlockIdx < BLOCKS.length - 1 ? "Следующий блок →" : "✓ Сохранить визит";
+}
+
+function onTtNameInput() {
+  const v = getEditingVisit();
+  if (!v) return;
+  v.ttName = document.getElementById("inpTtName").value;
+  persistState();
+}
+
+function onTtCommentInput() {
+  const v = getEditingVisit();
+  if (!v) return;
+  v.comment = document.getElementById("inpTtComment").value;
+  persistState();
+}
+
+function setAnswer(critId, val) {
+  const v = getEditingVisit();
+  if (!v) return;
+  if (!v.ttName.trim()) {
+    showToast("Укажите название торговой точки");
+    document.getElementById("inpTtName").focus();
+    return;
+  }
+  v.answers[critId] = v.answers[critId] === val ? "" : val;
+  persistState();
+  renderVisitScreen();
+}
+
+function selectBlock(bIdx) {
+  const emp = getActiveEmp();
+  const v = getEditingVisit();
+  if (v && bIdx > 0 && !v.ttName.trim()) {
+    showToast("Сначала введите название торговой точки");
+    document.getElementById("inpTtName").focus();
+    return;
+  }
+  emp.activeBlockIdx = bIdx;
+  persistState();
+  renderVisitScreen();
+}
+
+function nextStepInVisit() {
+  const emp = getActiveEmp();
+  const v = getEditingVisit();
+  if (!v) return;
+  if (!v.ttName.trim()) {
+    showToast("Введите название торговой точки");
+    document.getElementById("inpTtName").focus();
+    return;
+  }
+  if (emp.activeBlockIdx < BLOCKS.length - 1) {
+    emp.activeBlockIdx++;
+    persistState();
+    renderVisitScreen();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    persistState();
+    showToast("Визит сохранён");
+    showScreen("joint-visits");
+  }
+}
+
+function prevStepInVisit() {
+  const emp = getActiveEmp();
+  if (emp.activeBlockIdx > 0) {
+    emp.activeBlockIdx--;
+    persistState();
+    renderVisitScreen();
+  } else {
+    const v = getEditingVisit();
+    if (v && !v.ttName.trim() && Object.keys(v.answers).length === 0) {
+      emp.visits = emp.visits.filter(x => x.id !== v.id);
+      persistState();
+    }
+    showScreen("joint-visits");
+  }
+}
+
+function deleteVisit(visitId) {
+  const emp = getActiveEmp();
+  emp.visits = emp.visits.filter(v => v.id !== visitId);
+  if (emp.editingVisitId === visitId) {
+    emp.editingVisitId = emp.visits.length ? emp.visits[emp.visits.length - 1].id : null;
+  }
+  persistState();
+  showToast("Визит удалён");
+  renderVisitsListScreen();
+  renderJointStartScreen();
+}
+
+function renderVisitsListScreen() {
+  const emp = getActiveEmp();
+  document.getElementById("visitsTotalBadge").textContent = emp.visits.length;
+  const listEl = document.getElementById("allVisitsList");
+  if (!emp.visits.length) {
+    listEl.innerHTML = `<div class="empty-state">Список торговых точек пуст.</div>`;
+    return;
+  }
+  listEl.innerHTML = emp.visits.map((v, idx) => {
+    const pct = calcVisitPercent(v);
+    const ansCount = Object.values(v.answers).filter(Boolean).length;
+    const badgeCls = pct === null ? "badge-na" : pct > 70 ? "badge-good" : pct > 30 ? "badge-mid" : "badge-low";
+    return `
+      <div class="visit-item">
+        <div class="visit-item-main" onclick="editVisitById('${v.id}', 0)">
+          <div class="visit-name">${idx + 1}. ${escapeHtml(v.ttName || "Без названия")}</div>
+          <div class="visit-meta">Заполнено критериев: ${ansCount}/${ALL_CRITERIA.length}${v.comment ? " • " + escapeHtml(v.comment) : ""}</div>
+        </div>
+        <span class="badge ${badgeCls}">${pct === null ? "—" : pct + "%"}</span>
+        <button class="btn btn-danger-soft btn-sm" onclick="deleteVisit('${v.id}')">✕</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function computeEmployeeEvaluation(emp) {
+  const validVisits = (emp.visits || []).filter(v => v.ttName && v.ttName.trim().length > 0);
+  const visitPcts = validVisits.map(calcVisitPercent).filter(p => p !== null);
+  const overallPct = visitPcts.length
+    ? Math.round(visitPcts.reduce((a, b) => a + b, 0) / visitPcts.length)
+    : null;
+
+  let levelTitle = "Недостаточно данных";
+  let levelFeedback = "Заполните хотя бы одну торговую точку, чтобы сформировать общий вывод.";
+  if (overallPct !== null) {
+    if (overallPct <= 40) {
+      levelTitle = "Критический уровень (0–40%)";
+      levelFeedback = "Требуется базовое обучение стандартам визита, плотный контроль со стороны супервайзера и совместная проработка основных этапов работы в точке.";
+    } else if (overallPct <= 65) {
+      levelTitle = "Развивающийся уровень (41–65%)";
+      levelFeedback = "Базовые шаги визита выполняются нестабильно. Рекомендуется сфокусироваться на 1–2 ключевых навыках до следующего полевого сопровождения.";
+    } else if (overallPct <= 85) {
+      levelTitle = "Хороший рабочий уровень (66–85%)";
+      levelFeedback = "Уверенное владение стандартами визита и знание территории. Основные точки роста находятся в области переговоров с ЛПР и увеличения объёма заказа.";
+    } else {
+      levelTitle = "Высокий профессиональный уровень (86–100%)";
+      levelFeedback = "Эталонное выполнение стандартов визита и системное управление территорией. Сотрудник может выступать наставником для новых торговых представителей.";
+    }
+  }
+
+  const criteriaStats = ALL_CRITERIA.map(c => {
+    let da = 0, net = 0;
+    validVisits.forEach(v => {
+      const a = v.answers[c.id];
+      if (a === "Да") da++;
+      else if (a === "Нет") net++;
+    });
+    const denom = da + net;
+    const pct = denom > 0 ? Math.round((da / denom) * 100) : null;
+    let feedback = "Нет данных для оценки по этому критерию.";
+    if (pct !== null) {
+      if (pct <= 30) feedback = c.fb[0];
+      else if (pct <= 50) feedback = c.fb[1];
+      else if (pct <= 70) feedback = c.fb[2];
+      else feedback = c.fb[3];
+    }
+    return { ...c, da, net, denom, pct, feedback };
+  });
+
+  return { validVisits, overallPct, levelTitle, levelFeedback, criteriaStats };
+}
+
+function openEvaluationScreen() {
+  const emp = getActiveEmp();
+  if (!emp.empName) {
+    showToast("Укажите имя сотрудника");
+    showScreen("joint-start");
+    document.getElementById("inpEmpName").focus();
+    return;
+  }
+  showScreen("joint-eval");
+}
+
+function renderEvaluationScreen() {
+  const emp = getActiveEmp();
+  renderEmpTabs("evalEmpTabsBar");
+  document.getElementById("inpStrengths").value = emp.strengths || "";
+  document.getElementById("inpGrowthAreas").value = emp.growthAreas || "";
+  document.getElementById("inpAgreements").value = emp.agreements || "";
+
+  const ev = computeEmployeeEvaluation(emp);
+  document.getElementById("evalEmpLabel").textContent =
+    `${emp.empName || "Сотрудник"}${jointState.date ? " • " + jointState.date : ""}${jointState.route ? " • " + jointState.route : ""}`;
+  document.getElementById("evalTotalPct").textContent = ev.overallPct !== null ? ev.overallPct + "%" : "—";
+  document.getElementById("evalLevelBadge").textContent = ev.levelTitle;
+  document.getElementById("evalVisitsMeta").textContent = `Оценено торговых точек: ${ev.validVisits.length}`;
+
+  const bottomBadge = document.getElementById("evalBottomPctBadge");
+  bottomBadge.textContent = ev.overallPct !== null ? ev.overallPct + "%" : "Н/Д";
+  bottomBadge.className = "badge " + (ev.overallPct === null ? "badge-na" : ev.overallPct > 70 ? "badge-good" : ev.overallPct > 40 ? "badge-mid" : "badge-low");
+  document.getElementById("evalBottomLevelTitle").textContent = ev.levelTitle;
+  document.getElementById("evalBottomFeedback").textContent = ev.levelFeedback;
+
+  const breakdownEl = document.getElementById("evalCriteriaBreakdown");
+  breakdownEl.innerHTML = ev.criteriaStats.map(item => {
+    const cls = item.pct === null ? "badge-na" : item.pct > 70 ? "badge-good" : item.pct > 30 ? "badge-mid" : "badge-low";
+    return `
+      <div class="crit-report-item">
+        <div class="crit-report-top">
+          <span>${escapeHtml(item.short)}</span>
+          <span class="badge ${cls}">${item.pct === null ? "Н/Д" : item.pct + "% (" + item.da + "/" + item.denom + ")"}</span>
+        </div>
+        <div class="crit-report-fb">${escapeHtml(item.feedback)}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ==========================================
+// MODE 2: FREE TERRITORY AUDIT
+// ==========================================
+function hydrateTerritoryInputs() {
+  document.getElementById("terrDate").value = terrState.date || new Date().toISOString().slice(0, 10);
+  document.getElementById("terrParticipants").value = terrState.participants || "";
+  document.getElementById("terrArea").value = terrState.territory || "";
+}
+
+function syncTerritoryMeta() {
+  terrState.date = document.getElementById("terrDate").value;
+  terrState.participants = document.getElementById("terrParticipants").value;
+  terrState.territory = document.getElementById("terrArea").value;
+  persistState();
+  updateTopBarSubtitle();
+}
+
+function addTerritoryOutlet() {
+  terrState.outlets.push({
+    id: genId("tt"),
+    name: "",
+    address: "",
+    task: ""
+  });
+  persistState();
+  renderTerritoryScreen();
+  updateTopBarSubtitle();
+  showToast("Добавлена торговая точка");
+}
+
+function removeTerritoryOutlet(outletId) {
+  if (terrState.outlets.length <= 1) {
+    terrState.outlets[0] = { id: genId("tt"), name: "", address: "", task: "" };
+    persistState();
+    renderTerritoryScreen();
+    showToast("Поля очищены");
+    return;
+  }
+  terrState.outlets = terrState.outlets.filter(o => o.id !== outletId);
+  persistState();
+  renderTerritoryScreen();
+  updateTopBarSubtitle();
+  showToast("Точка удалена");
+}
+
+function updateOutletField(outletId, field, value) {
+  const outlet = terrState.outlets.find(o => o.id === outletId);
+  if (!outlet) return;
+  outlet[field] = value;
+  persistState();
+}
+
+function renderTerritoryScreen() {
+  document.getElementById("terrOutletCount").textContent = terrState.outlets.length;
+  const listEl = document.getElementById("terrOutletsList");
+  listEl.innerHTML = terrState.outlets.map((o, idx) => `
+    <div class="crit-card" style="background:#FFFFFF;border:1.5px solid var(--border);">
+      <div class="card-title" style="margin-bottom:8px;">
+        <span>Торговая точка №${idx + 1}</span>
+        <button type="button" class="btn btn-danger-soft btn-sm" onclick="removeTerritoryOutlet('${o.id}')">Удалить</button>
+      </div>
+      <label for="tt-name-${o.id}">Название торговой точки</label>
+      <input type="text" id="tt-name-${o.id}" value="${escapeAttr(o.name)}" placeholder="Название магазина / ТТ" oninput="updateOutletField('${o.id}', 'name', this.value)">
+
+      <label for="tt-addr-${o.id}">Адрес</label>
+      <input type="text" id="tt-addr-${o.id}" value="${escapeAttr(o.address)}" placeholder="Улица, дом" oninput="updateOutletField('${o.id}', 'address', this.value)">
+
+      <label for="tt-task-${o.id}">Задание</label>
+      <textarea id="tt-task-${o.id}" placeholder="Что нужно сделать / проверить / зафиксировать в точке..." oninput="updateOutletField('${o.id}', 'task', this.value)">${escapeHtml(o.task)}</textarea>
+      <label>Фото торговой точки (${(o.photos || []).length})</label>
+      <div class="photo-box">
+        <div class="photo-actions">
+          <button type="button" class="btn btn-outline btn-sm" onclick="startAuditCamera('territory', '${o.id}')">📷 Сделать фото</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            🖼️ Из галереи
+            <input type="file" accept="image/*" multiple style="display:none;" onchange="handleTerritoryPhotoUpload('${o.id}', event)">
+          </label>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:7px;">После нажатия откроется камера Android. Разрешение запрашивает Android при первом обращении.</div>
+        <div class="photo-grid">
+          ${(o.photos || []).map((p, pIdx) => `
+            <div class="photo-thumb-wrap">
+              <img src="${p.dataUrl}" alt="Фото ТТ ${idx + 1}" onclick="openPhotoLightbox('${p.dataUrl}', '${escapeAttr(o.name || `Точка №${idx + 1}`)} — фото ${pIdx + 1}')">
+              <button type="button" class="photo-del-btn" onclick="deleteTerritoryPhoto('${o.id}', '${p.id}')">✕</button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+// ==========================================
+// EXCEL EXPORT (.xlsx) FOR BOTH MODES
+// ==========================================
+function buildJointWorkbook() {
+  const wb = XLSX.utils.book_new();
+
+  jointState.employees.forEach((emp, eIdx) => {
+    const ev = computeEmployeeEvaluation(emp);
+    const rows = [];
+    rows.push(["ЛИСТ ПОЛЕВОГО СОПРОВОЖДЕНИЯ И ОЦЕНКИ ТОРГОВОГО ПРЕДСТАВИТЕЛЯ"]);
+    rows.push([]);
+    rows.push(["Сотрудник (ТП):", emp.empName || `ТП №${eIdx + 1}`, "", "Дата визита:", jointState.date || "", "", "Маршрут:", jointState.route || "", "", "Супервайзер:", jointState.supervisor || ""]);
+    rows.push(["Итоговый рейтинг:", ev.overallPct !== null ? ev.overallPct + "%" : "—", "", "Уровень:", ev.levelTitle, "", "Оценено ТТ:", ev.validVisits.length]);
+    rows.push([]);
+
+    rows.push(["1. ОЦЕНКА ПО ТОРГОВЫМ ТОЧКАМ"]);
+    rows.push([
+      "№",
+      "Торговая точка",
+      ...ALL_CRITERIA.map(c => c.text),
+      "% по ТТ",
+      "Фото ТТ (шт.)",
+      "Комментарий по ТТ"
+    ]);
+
+    ev.validVisits.forEach((v, idx) => {
+      const pct = calcVisitPercent(v);
+      rows.push([
+        idx + 1,
+        v.ttName,
+        ...ALL_CRITERIA.map(c => v.answers[c.id] || ""),
+        pct !== null ? pct + "%" : "",
+        (v.photos || []).length,
+        v.comment || ""
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(["", 'Кол-во "Да"', ...ev.criteriaStats.map(s => s.da), "", ""]);
+    rows.push(["", 'Применимо визитов', ...ev.criteriaStats.map(s => s.denom), "", ""]);
+    rows.push(["", "% выполнения навыка", ...ev.criteriaStats.map(s => s.pct !== null ? s.pct + "%" : "—"), ev.overallPct !== null ? ev.overallPct + "%" : "—", ""]);
+    rows.push([]);
+
+    rows.push(["2. АВТОМАТИЧЕСКИЙ ВЫВОД ПО КАЖДОМУ КРИТЕРИЮ (ОБРАТНАЯ СВЯЗЬ)"]);
+    rows.push(["Критерий", "% выполнения", "Формулировка обратной связи"]);
+    ev.criteriaStats.forEach(s => {
+      rows.push([s.text, s.pct !== null ? s.pct + "%" : "Нет данных", s.feedback]);
+    });
+
+    rows.push([]);
+    rows.push([
+      "ОБЩАЯ ИТОГОВАЯ ОЦЕНКА",
+      ev.overallPct !== null ? ev.overallPct + "%" : "—",
+      ev.levelTitle + ". " + ev.levelFeedback
+    ]);
+    rows.push([]);
+
+    rows.push(["3. ИТОГИ СОПРОВОЖДЕНИЯ И ПЛАН РАЗВИТИЯ (КОУЧИНГ)"]);
+    rows.push(["Сильные стороны (что делал хорошо)", "", emp.strengths || ""]);
+    rows.push(["Зоны развития (1–2 конкретных навыка)", "", emp.growthAreas || ""]);
+    rows.push(["Договорённости с ТП (сроки исправления)", "", emp.agreements || ""]);
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [
+      { wch: 10 },
+      { wch: 30 },
+      ...ALL_CRITERIA.map(() => ({ wch: 18 })),
+      { wch: 14 },
+      { wch: 32 }
+    ];
+    const safeSheetName = (emp.empName || `Сотрудник_${eIdx + 1}`).replace(/[\\/?*[\]:]+/g, "_").slice(0, 28);
+    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+  });
+
+  // Reference sheet
+  const refRows = [["Критерий оценки", "Диапазон %", "Формулировка обратной связи"]];
+  ALL_CRITERIA.forEach(c => {
+    refRows.push([c.text, "0–30%", c.fb[0]]);
+    refRows.push(["", "31–50%", c.fb[1]]);
+    refRows.push(["", "51–70%", c.fb[2]]);
+    refRows.push(["", "71–100%", c.fb[3]]);
+    refRows.push(["", "", ""]);
+  });
+  const wsRef = XLSX.utils.aoa_to_sheet(refRows);
+  wsRef["!cols"] = [{ wch: 42 }, { wch: 14 }, { wch: 85 }];
+  XLSX.utils.book_append_sheet(wb, wsRef, "Справочник");
+
+  return wb;
+}
+
+function buildTerritoryWorkbook() {
+  const wb = XLSX.utils.book_new();
+  const rows = [];
+
+  // Top summary section: Date, Participants, Territory
+  rows.push(["АУДИТ ТЕРРИТОРИИ"]);
+  rows.push([]);
+  rows.push(["Дата", terrState.date || ""]);
+  rows.push(["Участники", terrState.participants || ""]);
+  rows.push(["Территория", terrState.territory || ""]);
+  rows.push([]);
+
+  // Clean tabular columns: Название торговой точки, Адрес, Задание
+  rows.push(["№", "Название торговой точки", "Адрес", "Задание", "Фото (шт.)"]);
+  terrState.outlets.forEach((o, idx) => {
+    rows.push([
+      idx + 1,
+      o.name || "",
+      o.address || "",
+      o.task || "",
+      (o.photos || []).length
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [
+    { wch: 6 },
+    { wch: 34 },
+    { wch: 38 },
+    { wch: 52 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, "Аудит территории");
+  return wb;
+}
+
+function getExportFileName() {
+  const dt = (saveContextMode === "territory" ? terrState.date : jointState.date) || new Date().toISOString().slice(0, 10);
+  if (saveContextMode === "territory") {
+    const area = (terrState.territory || "Территория").replace(/[\\/:*?"<>|]+/g, "_").trim();
+    return `Аудит_территории_${area}_${dt}.xlsx`;
+  }
+  const names = jointState.employees.map(e => (e.empName || "").trim()).filter(Boolean).join("_") || "Сотрудники";
+  const safeNames = names.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 45);
+  return `Совместный_аудит_${safeNames}_${dt}.xlsx`;
+}
+
+function buildActiveWorkbook() {
+  return saveContextMode === "territory" ? buildTerritoryWorkbook() : buildJointWorkbook();
+}
+
+async function exportAndSaveExcel() {
+  const wb = buildActiveWorkbook();
+  const fileName = getExportFileName();
+  const bytes = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  await saveBlobWithSystemPicker(blob, fileName, blob.type);
+  await saveToDeviceArchive(true);
+}
+
+
+// ==========================================
+// NATIVE OFFLINE ZIP BUILDER (EXCEL + PHOTOS)
+// ==========================================
+const _crcTable = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32Bytes(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) {
+    c = _crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZipBlob(entries) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.path);
+    const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+    const crc = crc32Bytes(data);
+    const size = data.length;
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x0021, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    localParts.push(lfh, data);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x0021, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+
+    centralParts.push(cd);
+    offset += lfh.length + data.length;
+  }
+
+  const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+}
+
+function sanitizeSegment(str, fallback = "TT") {
+  const cleaned = String(str || "")
+    .replace(/[\/:*?"<>|]+/g, "_")
+    .replace(/\s+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return cleaned || fallback;
+}
+
+function dataUrlToBytes(dataUrl) {
+  const parts = String(dataUrl || "").split(",");
+  if (parts.length < 2) return { bytes: new Uint8Array(0), ext: "jpg" };
+  const mimeMatch = parts[0].match(/data:image\/([a-zA-Z0-9+.-]+);base64/);
+  let ext = mimeMatch ? mimeMatch[1].toLowerCase() : "jpg";
+  if (ext === "jpeg") ext = "jpg";
+  const binStr = atob(parts[1]);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  return { bytes, ext };
+}
+
+async function compressImageFileToDataUrl(file, maxDim = 1024, quality = 0.7) {
+  // 1) Try createImageBitmap first (much more reliable on Android WebView for large camera photos)
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      let w = bitmap.width || maxDim;
+      let h = bitmap.height || maxDim;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.max(1, Math.round((h * maxDim) / w));
+          w = maxDim;
+        } else {
+          w = Math.max(1, Math.round((w * maxDim) / h));
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      if (typeof bitmap.close === "function") bitmap.close();
+      const outUrl = canvas.toDataURL("image/jpeg", quality);
+      if (outUrl && outUrl.startsWith("data:image")) return outUrl;
+    } catch (e) {}
+  }
+
+  // 2) Fallback to FileReader + Image
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const rawUrl = ev.target.result;
+      if (!rawUrl || typeof rawUrl !== "string") {
+        reject(new Error("Empty FileReader result"));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width || maxDim;
+          let h = img.naturalHeight || img.height || maxDim;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxDim) / w));
+              w = maxDim;
+            } else {
+              w = Math.max(1, Math.round((w * maxDim) / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const outUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve(outUrl && outUrl.startsWith("data:image") ? outUrl : rawUrl);
+        } catch (err) {
+          resolve(rawUrl);
+        }
+      };
+      img.onerror = () => {
+        if (rawUrl.startsWith("data:")) resolve(rawUrl);
+        else reject(new Error("Image decode failed"));
+      };
+      img.src = rawUrl;
+    };
+    reader.onerror = () => reject(new Error("FileReader failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function openPhotoLightbox(dataUrl, caption = "") {
+  const modal = document.getElementById("photoPreviewModal");
+  document.getElementById("photoPreviewImg").src = dataUrl;
+  document.getElementById("photoPreviewCaption").textContent = caption || "Фото торговой точки";
+  openModal("photoPreviewModal");
+}
+
+
+function renderVisitPhotosGrid(v, visitIdx = 0) {
+  const photos = Array.isArray(v.photos) ? v.photos : [];
+  const cntEl = document.getElementById("visitPhotoCount");
+  if (cntEl) cntEl.textContent = photos.length;
+  const grid = document.getElementById("visitPhotosGrid");
+  if (!grid) return;
+  if (!photos.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;font-size:12px;color:var(--muted);">Фотографии не добавлены</div>`;
+    return;
+  }
+  grid.innerHTML = photos.map((p, pIdx) => `
+    <div class="photo-thumb-wrap">
+      <img src="${p.dataUrl}" alt="Фото ТТ" onclick="openPhotoLightbox('${p.dataUrl}', '${escapeAttr(v.ttName || `Визит №${visitIdx + 1}`)} — фото ${pIdx + 1}')">
+      <button type="button" class="photo-del-btn" onclick="deleteVisitPhoto('${p.id}')">✕</button>
+    </div>
+  `).join("");
+}
+
+// In-app camera: unlike <input type=file capture>, this requests the camera stream
+// directly and displays the Android/WebView camera permission prompt when supported.
+let auditCameraStream = null;
+let auditCameraTarget = null;
+let auditCameraVideoTrack = null;
+
+// Native camera fallback for Android WebViews where getUserMedia is unavailable.
+// The capture input asks Android to launch a camera app instead of opening the file picker.
+function openAndroidCameraFallback(mode, outletId = null) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.setAttribute("capture", "environment");
+  input.style.display = "none";
+  input.addEventListener("change", async (event) => {
+    const files = event.target.files;
+    if (files && files.length) {
+      if (mode === "visit") await handleVisitPhotoUpload(event, true);
+      else await handleTerritoryPhotoUpload(outletId, event, true);
+    } else {
+      input.remove();
+      showToast("Снимок не получен. Проверьте разрешение камеры Android.");
+    }
+    input.remove();
+  }, { once: true });
+  document.body.appendChild(input);
+  input.click();
+}
+
+async function startAuditCamera(mode, outletId = null) {
+  // В APK используем штатное приложение камеры телефона, а не WebView-превью.
+  auditCameraTarget = { mode, outletId };
+  if (window.AndroidCamera && typeof window.AndroidCamera.launchCamera === "function") {
+    try {
+      window.AndroidCamera.launchCamera(mode, outletId == null ? "" : String(outletId));
+      return;
+    } catch (e) {
+      auditCameraTarget = null;
+      showToast("Не удалось запустить камеру телефона: " + (e.message || e));
+      return;
+    }
+  }
+  // Для запуска HTML вне APK оставляем системный выбор камеры через input capture.
+  openAndroidCameraFallback(mode, outletId);
+}
+
+window.onNativeAuditCameraPhoto = async function(base64, mode, outletId) {
+  try {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const file = new File([bytes], `audit_${Date.now()}.jpg`, { type: "image/jpeg" });
+    const fakeEvent = { target: { files: [file], value: "" } };
+    if (mode === "visit") await handleVisitPhotoUpload(fakeEvent, true);
+    else if (mode === "territory") await handleTerritoryPhotoUpload(outletId, fakeEvent, true);
+  } catch (e) {
+    showToast("Не удалось добавить снимок: " + (e.message || e));
+  } finally {
+    auditCameraTarget = null;
+  }
+};
+window.onNativeAuditCameraError = function(message) {
+  auditCameraTarget = null;
+  showToast("Ошибка камеры: " + (message || "не удалось открыть камеру телефона"));
+};
+window.onNativeAuditCameraCancelled = function() {
+  auditCameraTarget = null;
+};
+
+function setupAuditCameraZoom() {
+  const box = document.getElementById("auditCameraZoom");
+  const slider = document.getElementById("auditCameraZoomSlider");
+  const value = document.getElementById("auditCameraZoomValue");
+  auditCameraVideoTrack = auditCameraStream ? auditCameraStream.getVideoTracks()[0] : null;
+  if (!box || !slider || !auditCameraVideoTrack) return;
+  let caps = {};
+  try { caps = auditCameraVideoTrack.getCapabilities ? auditCameraVideoTrack.getCapabilities() : {}; } catch (e) {}
+  const z = caps.zoom;
+  if (!z || !Number.isFinite(z.max) || z.max <= z.min) {
+    box.style.display = "none";
+    return;
+  }
+  const settings = auditCameraVideoTrack.getSettings ? auditCameraVideoTrack.getSettings() : {};
+  const initial = Math.min(z.max, Math.max(z.min, Number(settings.zoom) || z.min));
+  slider.min = String(z.min);
+  slider.max = String(z.max);
+  slider.step = String(z.step && z.step > 0 ? z.step : 0.1);
+  slider.value = String(initial);
+  if (value) value.textContent = initial.toFixed(1).replace(/\\.0$/, "") + "×";
+  slider.oninput = async () => {
+    const zoom = Number(slider.value);
+    if (value) value.textContent = zoom.toFixed(1).replace(/\\.0$/, "") + "×";
+    try { await auditCameraVideoTrack.applyConstraints({ advanced: [{ zoom }] }); }
+    catch (e) { showToast("Эта камера не поддерживает выбранный уровень приближения."); }
+  };
+  box.style.display = "flex";
+}
+
+function closeAuditCamera() {
+  if (auditCameraStream) {
+    auditCameraStream.getTracks().forEach(t => t.stop());
+    auditCameraStream = null;
+  }
+  auditCameraVideoTrack = null;
+  const zoomBox = document.getElementById("auditCameraZoom");
+  if (zoomBox) zoomBox.style.display = "none";
+  const video = document.getElementById("auditCameraVideo");
+  if (video) video.srcObject = null;
+  const modal = document.getElementById("auditCameraModal");
+  if (modal) modal.style.display = "none";
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  document.getElementById("auditCameraShoot").disabled = false;
+  auditCameraTarget = null;
+}
+
+async function captureAuditPhoto() {
+  const video = document.getElementById("auditCameraVideo");
+  if (!video || !video.videoWidth || !auditCameraTarget) {
+    showToast("Камера ещё не готова");
+    return;
+  }
+  const canvas = document.getElementById("auditCameraCanvas");
+  const maxSide = 2000;
+  const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  if (!blob) { showToast("Не удалось получить снимок"); return; }
+  const file = new File([blob], `audit_${Date.now()}.jpg`, { type: "image/jpeg" });
+  const target = { ...auditCameraTarget };
+  closeAuditCamera();
+  const fakeEvent = { target: { files: [file], value: "" } };
+  if (target.mode === "visit") await handleVisitPhotoUpload(fakeEvent, true);
+  else if (target.mode === "territory") await handleTerritoryPhotoUpload(target.outletId, fakeEvent, true);
+}
+
+async function handleVisitPhotoUpload(event, fromCameraBtn = false) {
+  const files = Array.from(event.target.files || []);
+  event.target.value = "";
+  if (!files.length) {
+    showToast(fromCameraBtn ? "Фото не получено. Проверьте разрешение камеры в настройках приложения или выберите фото из галереи." : "Файл не выбран");
+    return;
+  }
+  const v = getEditingVisit();
+  if (!v) return;
+  if (!Array.isArray(v.photos)) v.photos = [];
+  let added = 0;
+  for (const f of files) {
+    try {
+      const dataUrl = await compressImageFileToDataUrl(f);
+      if (dataUrl && dataUrl.length > 50) {
+        v.photos.push({
+          id: genId("ph"),
+          dataUrl,
+          name: f.name || "photo.jpg",
+          createdAt: new Date().toISOString()
+        });
+        added++;
+      }
+    } catch (e) {}
+  }
+  persistState();
+  const emp = getActiveEmp();
+  const idx = emp.visits.findIndex(x => x.id === v.id);
+  renderVisitPhotosGrid(v, idx);
+  if (added > 0) {
+    showToast(`Добавлено фото: ${added}`);
+  } else {
+    showToast("Не удалось прочитать фото — попробуйте «Из галереи»");
+  }
+}
+
+function deleteVisitPhoto(photoId) {
+  const v = getEditingVisit();
+  if (!v || !Array.isArray(v.photos)) return;
+  v.photos = v.photos.filter(p => p.id !== photoId);
+  persistState();
+  const emp = getActiveEmp();
+  const idx = emp.visits.findIndex(x => x.id === v.id);
+  renderVisitPhotosGrid(v, idx);
+  showToast("Фото удалено");
+}
+
+async function handleTerritoryPhotoUpload(outletId, event, fromCameraBtn = false) {
+  const files = Array.from(event.target.files || []);
+  event.target.value = "";
+  if (!files.length) {
+    showToast(fromCameraBtn ? "Фото не получено. Проверьте разрешение камеры в настройках приложения или выберите фото из галереи." : "Файл не выбран");
+    return;
+  }
+  const outlet = terrState.outlets.find(o => o.id === outletId);
+  if (!outlet) return;
+  if (!Array.isArray(outlet.photos)) outlet.photos = [];
+  let added = 0;
+  for (const f of files) {
+    try {
+      const dataUrl = await compressImageFileToDataUrl(f);
+      if (dataUrl && dataUrl.length > 50) {
+        outlet.photos.push({
+          id: genId("ph"),
+          dataUrl,
+          name: f.name || "photo.jpg",
+          createdAt: new Date().toISOString()
+        });
+        added++;
+      }
+    } catch (e) {}
+  }
+  persistState();
+  renderTerritoryScreen();
+  if (added > 0) {
+    showToast(`Добавлено фото: ${added}`);
+  } else {
+    showToast("Не удалось прочитать фото — попробуйте «Из галереи»");
+  }
+}
+
+function deleteTerritoryPhoto(outletId, photoId) {
+  const outlet = terrState.outlets.find(o => o.id === outletId);
+  if (!outlet || !Array.isArray(outlet.photos)) return;
+  outlet.photos = outlet.photos.filter(p => p.id !== photoId);
+  persistState();
+  renderTerritoryScreen();
+  showToast("Фото удалено");
+}
+
+function clearCurrentAuditPhotos() {
+  const mode = saveContextMode === "territory" ? "территории" : "совместного аудита";
+  if (!confirm(`Удалить все фотографии ${mode} с этого телефона? Сам отчёт и остальные данные аудита останутся.`)) return;
+  let removed = 0;
+  if (saveContextMode === "territory") {
+    (terrState.outlets || []).forEach(o => { removed += (o.photos || []).length; o.photos = []; });
+    renderTerritoryScreen();
+  } else {
+    (jointState.employees || []).forEach(emp => (emp.visits || []).forEach(v => { removed += (v.photos || []).length; v.photos = []; }));
+    if (activeScreen === "joint-visit") { const v = getEditingVisit(); if (v) renderVisitPhotosGrid(v); }
+    if (activeScreen === "joint-visits") renderVisitsListScreen();
+  }
+  persistState();
+  closeModal("saveModal");
+  showToast(`Удалено фотографий: ${removed}. Данные аудита сохранены.`);
+}
+
+function decodePhotoToBytes(p) {
+  if (!p) return { bytes: new Uint8Array(0), ext: "jpg" };
+  if (typeof p.dataUrl === "string" && p.dataUrl.startsWith("data:")) {
+    return dataUrlToBytes(p.dataUrl);
+  }
+  if (typeof p.dataUrl === "string" && p.dataUrl.startsWith("blob:")) {
+    return { bytes: new Uint8Array(0), ext: "jpg" };
+  }
+  if (typeof p.dataUrl === "string" && p.dataUrl.length > 100) {
+    try {
+      const binStr = atob(p.dataUrl);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      return { bytes, ext: "jpg" };
+    } catch (e) {}
+  }
+  return { bytes: new Uint8Array(0), ext: "jpg" };
+}
+
+function collectAllPhotoEntries() {
+  const entries = [];
+  if (saveContextMode === "territory") {
+    (terrState.outlets || []).forEach((o, idx) => {
+      const ttLabel = sanitizeSegment(o.name, `Точка_${idx + 1}`);
+      const folder = `${String(idx + 1).padStart(2, "0")}_${ttLabel}`;
+      (o.photos || []).forEach((p, pIdx) => {
+        const { bytes, ext } = decodePhotoToBytes(p);
+        if (bytes.length > 0) {
+          entries.push({
+            path: `Фото_торговых_точек/${folder}/${ttLabel}_фото_${pIdx + 1}.${ext}`,
+            data: bytes
+          });
+        }
+      });
+    });
+  } else {
+    (jointState.employees || []).forEach((emp, eIdx) => {
+      const empFolder = sanitizeSegment(emp.empName, `Сотрудник_${eIdx + 1}`);
+      (emp.visits || []).forEach((v, vIdx) => {
+        const ttLabel = sanitizeSegment(v.ttName, `Точка_${vIdx + 1}`);
+        const ttFolder = `${String(vIdx + 1).padStart(2, "0")}_${ttLabel}`;
+        (v.photos || []).forEach((p, pIdx) => {
+          const { bytes, ext } = decodePhotoToBytes(p);
+          if (bytes.length > 0) {
+            entries.push({
+              path: `Фото_торговых_точек/${empFolder}/${ttFolder}/${ttLabel}_фото_${pIdx + 1}.${ext}`,
+              data: bytes
+            });
+          }
+        });
+      });
+    });
+  }
+  return entries;
+}
+
+function buildPackageZipBlob() {
+  const wb = buildActiveWorkbook();
+  const xlsxName = getExportFileName();
+  const wbArray = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const photoEntries = collectAllPhotoEntries();
+  const zipEntries = [
+    { path: xlsxName, data: new Uint8Array(wbArray) },
+    ...photoEntries
+  ];
+  return { blob: buildZipBlob(zipEntries), zipName: xlsxName.replace(/\.xlsx$/i, "_с_фото.zip"), photoCount: photoEntries.length };
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result || "");
+      resolve(value.includes(",") ? value.slice(value.indexOf(",") + 1) : value);
+    };
+    reader.onerror = () => reject(reader.error || new Error("Не удалось подготовить файл"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
+}
+
+async function saveBlobWithSystemPicker(blob, fileName, mimeType) {
+  if (window.AndroidFiles && typeof window.AndroidFiles.saveFile === "function") {
+    try {
+      const base64 = await blobToBase64(blob);
+      window.AndroidFiles.saveFile(base64, fileName, mimeType || blob.type || "application/octet-stream");
+      return true;
+    } catch (e) {
+      showToast("Не удалось подготовить файл к сохранению: " + (e.message || e));
+      return false;
+    }
+  }
+  triggerBlobDownload(blob, fileName);
+  return true;
+}
+
+async function shareBlobWithSystem(blob, fileName, mimeType, subject, body) {
+  if (window.AndroidFiles && typeof window.AndroidFiles.shareFile === "function") {
+    try {
+      const base64 = await blobToBase64(blob);
+      window.AndroidFiles.shareFile(base64, fileName, mimeType || blob.type || "application/octet-stream", subject || fileName, body || "");
+      return true;
+    } catch (e) {
+      showToast("Не удалось подготовить отчёт к отправке: " + (e.message || e));
+      return false;
+    }
+  }
+  const file = new File([blob], fileName, { type: mimeType || blob.type || "application/octet-stream" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: subject || fileName, text: body || "", files: [file] });
+      return true;
+    } catch (err) {
+      if (err && err.name === "AbortError") return false;
+    }
+  }
+  await saveBlobWithSystemPicker(blob, fileName, mimeType);
+  document.getElementById("shareFallbackBox").style.display = "block";
+  showToast("Архив с Excel и фото сохранён. Теперь выберите приложение для отправки.");
+  return false;
+}
+
+async function exportAndSavePackage() {
+  const { blob, zipName, photoCount } = buildPackageZipBlob();
+  await saveBlobWithSystemPicker(blob, zipName, "application/zip");
+  await saveToDeviceArchive(true);
+  showToast(`Подготовлен архив: ${zipName}. Фотографий: ${photoCount}. Выберите папку в системном окне сохранения.`);
+}
+
+async function sharePackageViaSystem() {
+  const { blob, zipName, photoCount } = buildPackageZipBlob();
+  const subject = saveContextMode === "territory" ? "Аудит территории с фотографиями" : "Совместный аудит с фотографиями";
+  const body = buildSummaryText() + `\n\nВ архиве Excel-отчёт и фотографии: ${photoCount}.`;
+  const shared = await shareBlobWithSystem(blob, zipName, "application/zip", subject, body);
+  if (shared) showToast(`Открыт выбор приложения для отправки отчёта. В архиве фотографий: ${photoCount}.`);
+}
+
+async function shareExcelViaSystem() {
+  const wb = buildActiveWorkbook();
+  const fileName = getExportFileName();
+  const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  await shareBlobWithSystem(blob, fileName, blob.type, "Аудит в Excel", buildSummaryText());
+}
+
+function buildSummaryText() {
+  if (saveContextMode === "territory") {
+    const lines = [
+      "Аудит территории",
+      `Дата: ${terrState.date || "—"}`,
+      `Участники: ${terrState.participants || "—"}`,
+      `Территория: ${terrState.territory || "—"}`,
+      `Торговых точек: ${terrState.outlets.length}`
+    ];
+    terrState.outlets.forEach((o, i) => {
+      if (o.name || o.address || o.task) {
+        lines.push(`${i + 1}. ${o.name || "Без названия"} | ${o.address || "—"} | Задание: ${o.task || "—"}`);
+      }
+    });
+    return lines.join("\n");
+  }
+
+  const lines = [
+    "Совместный аудит (с ТП)",
+    `Дата: ${jointState.date || "—"} | Маршрут: ${jointState.route || "—"}`
+  ];
+  jointState.employees.forEach((emp, i) => {
+    const ev = computeEmployeeEvaluation(emp);
+    lines.push(`${i + 1}. ${emp.empName || `ТП №${i + 1}`}: ${ev.overallPct !== null ? ev.overallPct + "% (" + ev.levelTitle + ")" : "—"}, ТТ: ${ev.validVisits.length}`);
+  });
+  return lines.join("\n");
+}
+
+function sendViaWhatsApp() {
+  sharePackageViaSystem();
+}
+
+function sendViaTelegram() {
+  sharePackageViaSystem();
+}
+
+async function sendViaEmail() {
+  const { blob, zipName, photoCount } = buildPackageZipBlob();
+  const subject = saveContextMode === "territory" ? `Аудит территории (${terrState.territory || ""})` : `Совместный аудит (${jointState.date || ""})`;
+  const body = buildSummaryText() + `\n\nВо вложении ZIP-архив: Excel-отчёт и фотографии (${photoCount} фото).`;
+  await shareBlobWithSystem(blob, zipName, "application/zip", subject, body);
+}
+
+// ==========================================
+// ARCHIVE & OPEN SAVED FILES
+// ==========================================
+async function getArchiveList() {
+  try {
+    const stored = await idbGet("auditArchive");
+    if (Array.isArray(stored)) return stored;
+  } catch (e) {}
+  try {
+    const legacy = localStorage.getItem(STORAGE_KEY_ARCHIVE);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      if (Array.isArray(parsed)) {
+        await idbPut("auditArchive", parsed);
+        try { localStorage.removeItem(STORAGE_KEY_ARCHIVE); } catch (e) {}
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return [];
+}
+
+async function saveToDeviceArchive(silent = false) {
+  const list = await getArchiveList();
+  if (saveContextMode === "territory") {
+    const entry = {
+      id: terrState.id, mode: "territory",
+      title: `Территория: ${terrState.territory || "Без названия"}`,
+      meta: `${terrState.date || ""} • Участники: ${terrState.participants || "—"} • ТТ: ${terrState.outlets.length}`,
+      savedAt: new Date().toISOString(), payload: JSON.parse(JSON.stringify(terrState))
+    };
+    const idx = list.findIndex(x => x.id === entry.id);
+    if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+  } else {
+    const empNames = jointState.employees.map(e => e.empName).filter(Boolean).join(", ") || "Сотрудники";
+    const totalVisits = jointState.employees.reduce((acc, e) => acc + e.visits.length, 0);
+    const entry = {
+      id: jointState.id, mode: "joint",
+      title: `Совместный аудит: ${empNames}`,
+      meta: `${jointState.date || ""} • Сотрудников: ${jointState.employees.length} • ТТ: ${totalVisits}`,
+      savedAt: new Date().toISOString(), payload: JSON.parse(JSON.stringify(jointState))
+    };
+    const idx = list.findIndex(x => x.id === entry.id);
+    if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+  }
+  try {
+    await idbPut("auditArchive", list.slice(0, 60));
+    if (!silent) showToast("Аудит сохранён в локальный архив телефона");
+  } catch (e) {
+    if (!silent) showToast("Не удалось сохранить архив. Проверьте свободную память телефона.");
+  }
+}
+
+async function openLoadModal(mode = null) {
+  archiveFilterMode = mode;
+  document.getElementById("loadModal").querySelector(".card-title span").textContent = mode === "joint" ? "Сохранённые совместные аудиты" : mode === "territory" ? "Сохранённые аудиты территории" : "Сохранённые аудиты";
+  openModal("loadModal");
+  await renderArchiveList();
+}
+
+async function renderArchiveList() {
+  const all = await getArchiveList();
+  const list = all.map((item, originalIndex) => ({...item, _originalIndex: originalIndex}))
+    .filter(item => !archiveFilterMode || item.mode === archiveFilterMode);
+  const container = document.getElementById("savedArchiveList");
+  const clearBtn = document.getElementById("clearSavedArchiveBtn");
+  if (clearBtn) clearBtn.style.display = list.length ? "inline-flex" : "none";
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state">В этом разделе сохранённых аудитов пока нет.</div>`;
+    return;
+  }
+  container.innerHTML = list.map(item => {
+    const idx = item._originalIndex;
+    const p = item.payload || {};
+    const date = p.date || "Дата не указана";
+    const summary = item.mode === "joint"
+      ? `ТП: ${(p.employees || []).map(e => e.empName).filter(Boolean).join(", ") || "не указано"} • ${date} • Маршрут: ${p.route || "не указан"}`
+      : `Территория: ${p.territory || "не указана"} • ${date}`;
+    return `<div class="visit-item" style="align-items:center;gap:8px;">
+      <div class="visit-item-main" onclick="loadArchiveItem(${idx})" style="min-width:0;">
+        <div class="visit-name">${escapeHtml(item.mode === "joint" ? "Совместный аудит" : "Аудит территории")}</div>
+        <div class="visit-meta">${escapeHtml(summary)}</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="loadArchiveItem(${idx})">Открыть</button>
+      <button class="btn btn-danger-soft btn-sm" aria-label="Удалить аудит" onclick="deleteArchiveItem(${idx})">🗑️</button>
+    </div>`;
+  }).join("");
+}
+
+async function deleteArchiveItem(idx) {
+  const list = await getArchiveList();
+  const item = list[idx];
+  if (!item) return;
+  const label = item.title || "этот аудит";
+  const confirmed = window.confirm(`Удалить «${label}»?\n\nБудут удалены сохранённый отчёт и все фотографии, входящие в него. Отменить удаление будет нельзя.`);
+  if (!confirmed) return;
+  list.splice(idx, 1);
+  try {
+    await idbPut("auditArchive", list);
+    try { localStorage.setItem(STORAGE_KEY_ARCHIVE, JSON.stringify(list)); } catch (e) {}
+    await renderArchiveList();
+    showToast("Аудит и его фотографии удалены с телефона");
+  } catch (e) {
+    showToast("Не удалось удалить аудит. Попробуйте ещё раз.");
+  }
+}
+
+async function deleteAllArchiveItems() {
+  const all = await getArchiveList();
+  const targets = all.filter(item => !archiveFilterMode || item.mode === archiveFilterMode);
+  if (!targets.length) { await renderArchiveList(); return; }
+  const sectionName = archiveFilterMode === "joint" ? "совместные аудиты" : archiveFilterMode === "territory" ? "аудиты территории" : "все сохранённые аудиты";
+  const confirmed = window.confirm(`Удалить ${sectionName} (${targets.length})?\n\nБудут удалены отчёты и все фотографии, сохранённые вместе с ними. Аудиты другого типа и текущий незавершённый аудит не затрагиваются. Отменить удаление будет нельзя.`);
+  if (!confirmed) return;
+  try {
+    const keep = all.filter(item => archiveFilterMode && item.mode !== archiveFilterMode);
+    await idbPut("auditArchive", keep);
+    try { if (keep.length) localStorage.setItem(STORAGE_KEY_ARCHIVE, JSON.stringify(keep)); else localStorage.removeItem(STORAGE_KEY_ARCHIVE); } catch (e) {}
+    await renderArchiveList();
+    showToast(`Удалено аудитов: ${targets.length}. Их фотографии также удалены.`);
+  } catch (e) {
+    showToast("Не удалось очистить архив. Попробуйте ещё раз.");
+  }
+}
+
+async function loadArchiveItem(idx) {
+  const list = await getArchiveList();
+  const item = list[idx];
+  if (!item || !item.payload) return;
+  closeModal("loadModal");
+  if (item.mode === "territory") {
+    terrState = { ...terrState, ...item.payload,
+      outlets: Array.isArray(item.payload.outlets) && item.payload.outlets.length ? item.payload.outlets : [{ id: genId("tt"), name: "", address: "", task: "", photos: [] }] };
+    await persistState();
+    hydrateTerritoryInputs();
+    showToast("Аудит территории открыт");
+    showScreen("territory");
+  } else {
+    jointState = { ...jointState, ...item.payload,
+      employees: Array.isArray(item.payload.employees) && item.payload.employees.length ? item.payload.employees : [makeEmployee("")] };
+    jointState.activeEmpIdx = 0;
+    await persistState();
+    hydrateJointInputs();
+    showToast("Совместный аудит открыт");
+    showScreen("joint-start");
+  }
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+
+  if (file.name.toLowerCase().endsWith(".json")) {
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        closeModal("loadModal");
+        if (parsed.outlets && !parsed.employees) {
+          terrState = { ...terrState, ...parsed, id: genId("terr") };
+          persistState();
+          hydrateTerritoryInputs();
+          showScreen("territory");
+        } else {
+          jointState = { ...jointState, ...parsed, id: genId("joint") };
+          persistState();
+          hydrateJointInputs();
+          showScreen("joint-start");
+        }
+        showToast("Файл открыт");      } catch (err) {
+        showToast("Неверный формат JSON");
+      }
+    };
+    reader.readAsText(file);
+  } else {
+    reader.onload = function(e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const firstSheetName = wb.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheetName], { header: 1 });
+
+        // Detect Territory Audit sheet
+        const isTerritory = firstSheetName === "Аудит территории" ||
+          rows.some(r => r && r[0] === "АУДИТ ТЕРРИТОРИИ") ||
+          rows.some(r => r && r[0] === "Территория");
+
+        if (isTerritory) {
+          let dt = new Date().toISOString().slice(0, 10);
+          let participants = "";
+          let territory = "";
+          const outlets = [];
+
+          rows.forEach(r => {
+            if (!r || !r.length) return;
+            if (r[0] === "Дата" && r[1]) dt = String(r[1]).slice(0, 10);
+            else if (r[0] === "Участники") participants = r[1] ? String(r[1]) : "";
+            else if (r[0] === "Территория") territory = r[1] ? String(r[1]) : "";
+            else if (typeof r[0] === "number" && (r[1] || r[2] || r[3])) {
+              outlets.push({
+                id: genId("tt"),
+                name: r[1] ? String(r[1]) : "",
+                address: r[2] ? String(r[2]) : "",
+                task: r[3] ? String(r[3]) : ""
+              });
+            }
+          });
+
+          terrState = {
+            id: genId("terr"),
+            date: dt,
+            participants,
+            territory,
+            outlets: outlets.length ? outlets : [{ id: genId("tt"), name: "", address: "", task: "" }]
+          };
+          persistState();
+          hydrateTerritoryInputs();
+          closeModal("loadModal");
+          showToast("Аудит территории загружен из Excel");
+          showScreen("territory");
+        } else {
+          // Joint audit sheet
+          let empName = "";
+          let dateVal = new Date().toISOString().slice(0, 10);
+          let routeVal = "";
+          let supVal = "";
+          const importedVisits = [];
+          let strengths = "", growthAreas = "", agreements = "";
+
+          rows.forEach(r => {
+            if (!r || !r.length) return;
+            if (r[0] === "Сотрудник (ТП):") {
+              empName = r[1] || "";
+              if (r[4]) dateVal = String(r[4]).slice(0, 10);
+              routeVal = r[7] || "";
+              supVal = r[10] || "";
+            } else if (typeof r[0] === "number" && r[1]) {
+              const answers = {};
+              ALL_CRITERIA.forEach((c, cIdx) => {
+                const rawAns = r[2 + cIdx];
+                if (rawAns === "Да" || rawAns === "Нет" || rawAns === "Н/П") {
+                  answers[c.id] = rawAns;
+                }
+              });
+              const commIdx = 2 + ALL_CRITERIA.length + 1;
+              importedVisits.push({
+                id: genId("v"),
+                ttName: String(r[1]),
+                comment: r[commIdx] ? String(r[commIdx]) : "",
+                answers
+              });
+            } else if (r[0] === "Сильные стороны (что делал хорошо)") {
+              strengths = r[2] ? String(r[2]) : "";
+            } else if (r[0] === "Зоны развития (1–2 конкретных навыка)") {
+              growthAreas = r[2] ? String(r[2]) : "";
+            } else if (r[0] === "Договорённости с ТП (сроки исправления)") {
+              agreements = r[2] ? String(r[2]) : "";
+            }
+          });
+
+          const loadedEmp = makeEmployee(empName);
+          loadedEmp.visits = importedVisits;
+          loadedEmp.strengths = strengths;
+          loadedEmp.growthAreas = growthAreas;
+          loadedEmp.agreements = agreements;
+
+          jointState = {
+            id: genId("joint"),
+            date: dateVal,
+            route: routeVal,
+            supervisor: supVal,
+            activeEmpIdx: 0,
+            employees: [loadedEmp]
+          };
+          persistState();
+          hydrateJointInputs();
+          closeModal("loadModal");
+          showToast("Совместный аудит загружен из Excel");
+          showScreen("joint-start");
+        }
+      } catch (err) {
+        showToast("Не удалось прочитать файл Excel");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+  event.target.value = "";
+}
+
+function resetCurrentModeData() {
+  if (!confirm("Очистить данные текущего раздела?")) return;
+  if (currentMode === "territory") {
+    terrState = {
+      id: genId("terr"),
+      date: new Date().toISOString().slice(0, 10),
+      participants: "",
+      territory: "",
+      outlets: [{ id: genId("tt"), name: "", address: "", task: "" }]
+    };
+    persistState();
+    hydrateTerritoryInputs();
+    renderTerritoryScreen();
+  } else {
+    jointState = {
+      id: genId("joint"),
+      date: new Date().toISOString().slice(0, 10),
+      route: "",
+      supervisor: "",
+      activeEmpIdx: 0,
+      employees: [makeEmployee("")]
+    };
+    persistState();
+    hydrateJointInputs();
+    renderJointStartScreen();
+  }
+  closeModal("menuModal");
+  updateTopBarSubtitle();
+  showToast("Раздел очищен");
+}
+
+// ==========================================
+// MODALS & HELPERS
+// ==========================================
+function openSaveMenuModal(modeOverride = null) {
+  saveContextMode = modeOverride || (currentMode === "territory" ? "territory" : "joint");
+  document.getElementById("shareFallbackBox").style.display = "none";
+  document.getElementById("saveModalTitle").textContent =
+    saveContextMode === "territory" ? "Сохранение аудита территории" : "Сохранение совместного аудита";
+  document.getElementById("saveModalDesc").innerHTML =
+    saveContextMode === "territory"
+      ? "Формируется табличный файл Excel (<b>.xlsx</b>): сверху основная информация (Дата, Участники, Территория), ниже колонки «Название торговой точки», «Адрес», «Задание»."
+      : "Формируется табличный файл Excel (<b>.xlsx</b>) с оценкой по каждому сотруднику и листом «Справочник».";
+  openModal("saveModal");
+}
+
+function openMenuModal() {
+  openModal("menuModal");
+}
+
+function backToMainMenu() {
+  // Close every menu-level screen before showing the main menu.
+  ["settingsModal", "modeChoiceModal", "helpModal", "loadModal"].forEach(closeModal);
+  openModal("menuModal");
+}
+
+function openModeChoice(action) {
+  modeChoiceAction = action;
+  closeModal("menuModal");
+  document.getElementById("modeChoiceTitle").textContent = action === "saved" ? "Выберите архив" : "Выберите тип аудита";
+  openModal("modeChoiceModal");
+}
+
+function chooseModeAction(mode) {
+  closeModal("modeChoiceModal");
+  if (modeChoiceAction === "saved") openLoadModal(mode);
+  else if (mode === "joint") enterJointAuditMode();
+  else enterTerritoryAuditMode();
+}
+
+function openHelpModal() {
+  closeModal("menuModal");
+  openModal("helpModal");
+}
+
+function sendFeedbackEmail() {
+  const recipient = "Serg.pepel30@gmail.com";
+  const subject = encodeURIComponent("Обратная связь по приложению «Аудит»");
+  const body = encodeURIComponent("Здравствуйте!\n\nПишу по поводу приложения «Аудит».\n\n");
+  const plainSubject = "Обратная связь по приложению «Аудит»";
+  const plainBody = "Здравствуйте!\n\nПишу по поводу приложения «Аудит».\n\n";
+  if (window.AndroidFiles && typeof window.AndroidFiles.sendFeedbackEmail === "function") {
+    window.AndroidFiles.sendFeedbackEmail(recipient, plainSubject, plainBody);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function auditHasContent(mode) {
+  if (mode === "joint") {
+    return !!(jointState.route || jointState.supervisor || jointState.employees.some(e => e.empName || e.visits.some(v => v.storeName || v.address || (v.photos || []).length)));
+  }
+  return !!(terrState.territory || terrState.participants || terrState.outlets.some(o => o.name || o.address || o.task || (o.photos || []).length));
+}
+
+async function saveAllAndExit() {
+  try {
+    await persistState();
+    if (auditHasContent("joint")) { saveContextMode = "joint"; await saveToDeviceArchive(true); }
+    if (auditHasContent("territory")) { saveContextMode = "territory"; await saveToDeviceArchive(true); }
+    await persistState();
+    closeModal("menuModal");
+    showToast("Все заполненные аудиты сохранены. Закрываем приложение…");
+    setTimeout(() => {
+      try {
+        if (window.AndroidFiles && typeof window.AndroidFiles.closeApp === "function") window.AndroidFiles.closeApp();
+        else if (window.AndroidApp && typeof window.AndroidApp.closeApp === "function") window.AndroidApp.closeApp();
+        else if (window.Android && typeof window.Android.closeApp === "function") window.Android.closeApp();
+        else {
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+          const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+          if (isIOS || isStandalone) showToast("Все данные сохранены. Чтобы выйти, закройте приложение жестом iPhone.");
+          else window.close();
+        }
+      } catch (e) { showToast("Данные сохранены. Закройте приложение стандартной кнопкой телефона."); }
+    }, 500);
+  } catch (e) {
+    showToast("Не удалось сохранить все данные. Приложение не закрыто.");
+  }
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function backdropClose(event, id) {
+  if (event.target.id === id) closeModal(id);
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/'/g, "&#39;");
+}
+
+// Keep the browser's local device storage available for long-running audits.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") persistState();
+});
+window.addEventListener("pagehide", () => persistState());
+
+// Appearance and subtle button feedback settings.
+const AUDIT_UI_PREFS_KEY = "audit_ui_preferences_v1";
+let auditUiPrefs = { theme: "light", soundEnabled: false, soundVolume: 25 };
+function loadUiPreferences() {
+  try { auditUiPrefs = { ...auditUiPrefs, ...JSON.parse(localStorage.getItem(AUDIT_UI_PREFS_KEY) || "{}") }; } catch (e) {}
+  applyAppTheme(auditUiPrefs.theme);
+}
+function saveUiPreferences() {
+  try { localStorage.setItem(AUDIT_UI_PREFS_KEY, JSON.stringify(auditUiPrefs)); } catch (e) {}
+}
+function applyAppTheme(theme) {
+  auditUiPrefs.theme = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", auditUiPrefs.theme);
+  const light = document.getElementById("themeLightBtn");
+  const dark = document.getElementById("themeDarkBtn");
+  if (light && dark) {
+    light.classList.toggle("btn-primary", auditUiPrefs.theme === "light");
+    dark.classList.toggle("btn-primary", auditUiPrefs.theme === "dark");
+  }
+  saveUiPreferences();
+}
+function setAppTheme(theme) { applyAppTheme(theme); }
+function openSettingsModal() {
+  closeModal("menuModal");
+  const enabled = document.getElementById("uiSoundEnabled");
+  const volume = document.getElementById("uiSoundVolume");
+  if (enabled) enabled.checked = !!auditUiPrefs.soundEnabled;
+  if (volume) volume.value = Number(auditUiPrefs.soundVolume) || 0;
+  applyAppTheme(auditUiPrefs.theme);
+  openModal("settingsModal");
+}
+let auditAudioContext = null;
+function updateSoundSettings(save = true) {
+  const enabled = document.getElementById("uiSoundEnabled");
+  const volume = document.getElementById("uiSoundVolume");
+  if (enabled) auditUiPrefs.soundEnabled = enabled.checked;
+  if (volume) auditUiPrefs.soundVolume = Number(volume.value);
+  if (save) saveUiPreferences();
+  // The settings change itself is a direct user gesture: unlock WebAudio here.
+  if (auditUiPrefs.soundEnabled) playUiButtonSound();
+}
+function playUiButtonSound() {
+  if (!auditUiPrefs.soundEnabled || !(auditUiPrefs.soundVolume > 0)) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!auditAudioContext) auditAudioContext = new AudioCtx();
+    const ctx = auditAudioContext;
+    const playTone = () => {
+      if (!auditUiPrefs.soundEnabled || ctx.state !== "running") return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const amplitude = Math.min(0.07, (auditUiPrefs.soundVolume / 100) * 0.07);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(740, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.085);
+      gain.gain.setValueAtTime(amplitude, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.12);
+    };
+    if (ctx.state === "suspended") ctx.resume().then(playTone).catch(() => {});
+    else playTone();
+  } catch (e) {}
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("button, .mode-card, .nav-btn");
+  if (!button || button.disabled) return;
+  if (button.id === "uiSoundEnabled" || button.id === "uiSoundVolume") return;
+  playUiButtonSound();
+}, true);
+
+// Init: load the local database before opening the main screen.
+loadUiPreferences();
+(async function initAuditApp() {
+  // In the Android APK, ask the native Android permission manager for CAMERA
+  // as the app starts. In a normal browser this bridge is simply unavailable.
+  try {
+    if (window.AndroidCamera && typeof window.AndroidCamera.requestCameraPermission === "function") {
+      window.AndroidCamera.requestCameraPermission();
+    }
+  } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  await loadPersistedState();
+  showScreen("home");
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
