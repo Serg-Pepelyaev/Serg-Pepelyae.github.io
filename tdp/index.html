@@ -10,7 +10,7 @@
 <title>TDP КАН</title>
 <!-- ДАТА ВЕРСИИ ПРИЛОЖЕНИЯ (ГГГГ-ММ-ДД). Меняйте при каждой новой версии файла, которую кладёте в облако.
      Если в один день несколько версий — добавьте .2, .3 (например 2026-12-03.2) -->
-<meta name="app-version" content="2026-12-16">
+<meta name="app-version" content="2026-12-16.2">
 <script>
 /* Загрузчик: если с облака скачана версия новее встроенной — запускаем её вместо встроенной */
 (function(){
@@ -628,15 +628,32 @@ async function checkAppUpdate(silent){
 }
 async function updateApp(){
   if(!('serviceWorker' in navigator)){
-    modal('Обновление приложения','Откройте TDP КАН через Safari и добавьте его на экран «Домой». Обновления iPhone-версии публикуются на GitHub Pages.',[{label:'Понятно'}]);
+    modal('Обновление недоступно','Откройте TDP КАН через Safari и добавьте его на экран «Домой». Обновления iPhone-версии устанавливаются автоматически с GitHub Pages.',[{label:'Понятно'}]);
     return;
   }
-  modal('Проверка обновлений','Проверяю GitHub Pages…',[]);
+  modal('Проверка обновления','Проверяю наличие новой версии…',[]);
   try{
-    const reg=await navigator.serviceWorker.getRegistration('./');
-    if(reg) await reg.update();
-    modal('Проверка завершена','Если новая версия опубликована, iPhone загрузит её автоматически. Если приложение было открыто давно, закройте его и запустите снова. Текущая версия: '+fmtVer(APP_VERSION)+'.',[{label:'Понятно'}]);
+    const reg=await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.register('./sw.js');
+    await reg.update();
+    const worker=reg.installing || reg.waiting;
+    if(worker){
+      await new Promise(resolve=>{
+        const timer=setTimeout(resolve,7000);
+        const done=()=>{clearTimeout(timer);resolve();};
+        if(worker.state==='activated'||worker.state==='installed') return done();
+        worker.addEventListener('statechange',()=>{if(worker.state==='activated'||worker.state==='installed'||worker.state==='redundant')done();});
+      });
+    }
+    if(reg.waiting || (reg.installing && reg.installing.state!=='activated')){
+      modal('Обновление найдено','Новая версия загружена. Перезапустить приложение сейчас?',[
+        {label:'Позже',onClick:closeModal},
+        {label:'Перезапустить',primary:true,onClick:()=>{closeModal();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});setTimeout(()=>location.reload(),300);}
+      ]);
+      return;
+    }
+    modal('Обновлений нет','Установлена последняя версия приложения ('+fmtVer(APP_VERSION)+').',[{label:'Понятно'}]);
   }catch(e){
+    console.warn('Проверка обновления:',e);
     modal('Не удалось проверить обновление','Проверьте подключение к интернету и повторите попытку.',[{label:'Понятно'}]);
   }
 }
@@ -665,7 +682,7 @@ function renderHome(root){
     el('span',{class:'ttext'},el('span',{class:'tname',text:t.name}),el('span',{class:'tsub',text:t.sub})),
     el('span',{class:'arrow',text:'›'}))));
   const foot=el('div',{class:'dfoot'},
-    el('button',{class:'upd',onclick:updateApp},'⟳ Обновить приложение'),
+    el('button',{class:'upd',onclick:updateApp},'⟳ Проверить обновление'),
     el('div',{class:'ver',text:`Версия приложения от ${fmtVer(APP_VERSION)}`}));
   root.append(el('div',{class:'dash'},
     el('div',{class:'dhead'},el('h1',{text:'Показатели'}),el('p',{text:'Выберите раздел'})),body,foot));
