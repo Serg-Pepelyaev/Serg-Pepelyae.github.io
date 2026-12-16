@@ -10,7 +10,7 @@
 <title>TDP КАН</title>
 <!-- ДАТА ВЕРСИИ ПРИЛОЖЕНИЯ (ГГГГ-ММ-ДД). Меняйте при каждой новой версии файла, которую кладёте в облако.
      Если в один день несколько версий — добавьте .2, .3 (например 2026-12-03.2) -->
-<meta name="app-version" content="2026-12-03">
+<meta name="app-version" content="2026-12-16">
 <script>
 /* Загрузчик: если с облака скачана версия новее встроенной — запускаем её вместо встроенной */
 (function(){
@@ -626,15 +626,20 @@ async function checkAppUpdate(silent){
   if(!silent) modal('Приложение обновляется',`Версия от ${fmtVer(r.v)}. Перезапускаю…`,[]);
   setTimeout(()=>location.reload(),silent?0:700);
 }
-function updateApp(){
-  if(getAppUrl()){ checkAppUpdate(false); return; }
-  modal('Обновление приложения',
-    `Сейчас установлена версия от ${fmtVer(APP_VERSION)}.\n\nЧтобы приложение обновлялось само, укажите ссылку на HTML-файл приложения в Google Диске. Либо скачайте новую версию APK и установите вручную.`,
-    [{label:'Указать ссылку на файл…',fn:editAppLink},
-     {label:'⬇  Скачать APK',cls:'second small',fn:()=>openExternal(APP_UPDATE_URL)},
-     {label:'Отмена',cls:'second small'}]);
+async function updateApp(){
+  if(!('serviceWorker' in navigator)){
+    modal('Обновление приложения','Откройте TDP КАН через Safari и добавьте его на экран «Домой». Обновления iPhone-версии публикуются на GitHub Pages.',[{label:'Понятно'}]);
+    return;
+  }
+  modal('Проверка обновлений','Проверяю GitHub Pages…',[]);
+  try{
+    const reg=await navigator.serviceWorker.getRegistration('./');
+    if(reg) await reg.update();
+    modal('Проверка завершена','Если новая версия опубликована, iPhone загрузит её автоматически. Если приложение было открыто давно, закройте его и запустите снова. Текущая версия: '+fmtVer(APP_VERSION)+'.',[{label:'Понятно'}]);
+  }catch(e){
+    modal('Не удалось проверить обновление','Проверьте подключение к интернету и повторите попытку.',[{label:'Понятно'}]);
+  }
 }
-
 /* --- экраны --- */
 function sortedMap(map){ return Array.from(map.values()).sort((a,b)=>collator.compare(a.name,b.name)); }
 function counts(items){ let s=0,t=0; for(const i of items){ t++; if(i.s) s++; } return {s,t}; }
@@ -761,6 +766,39 @@ function fixViewport(){
     }
   }catch(e){}
 }
+async function refreshCloudOnStart(){
+  try{
+    if(!navigator.onLine) return;
+    const buf=await fetchCloud(getCloudUrl());
+    const table=await readTable({name:'cloud.xlsx',arrayBuffer:async()=>buf});
+    const res=extractRecords(table), dd=findDataDate(table);
+    if(!res.records.length) throw new Error('В облачном файле не найдены строки данных');
+    setRows(res.records,dd);
+    render();
+    toast('Данные автоматически обновлены'+(dd?' · '+dd:''));
+  }catch(e){
+    console.warn('Автообновление данных не выполнено:',e);
+    if(state.rows.length) toast('Нет связи с облаком · показаны сохранённые данные');
+  }
+}
+function setupPwaUpdates(){
+  if(!('serviceWorker' in navigator)) return;
+  let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(reloading) return;
+    reloading=true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    reg.update().catch(()=>{});
+    reg.addEventListener('updatefound',()=>{
+      const worker=reg.installing;
+      if(worker) worker.addEventListener('statechange',()=>{
+        if(worker.state==='installed'&&navigator.serviceWorker.controller) toast('Доступна новая версия · обновляю…');
+      });
+    });
+  }).catch(e=>console.warn('PWA update:',e));
+}
 function init(){
   fixViewport(); window.addEventListener('load',fixViewport); window.addEventListener('resize',()=>{ if(window.innerWidth>screen.width*1.2) fixViewport(); });
   $('#back').addEventListener('click',back);
@@ -770,7 +808,9 @@ function init(){
   loadData();
   try{ history.replaceState({view:'home',agent:null,outlet:null},''); }catch(e){}
   render();
-  try{ localStorage.removeItem('tdp.app.pending'); }catch(e){}     // запуск удался — откат не нужен
+  setupPwaUpdates();
+  setTimeout(refreshCloudOnStart,700);
+  try{ localStorage.removeItem('tdp.app.pending'); }catch(e){}
   try{ const d=sessionStorage.getItem('tdp.app.done'); if(d){ sessionStorage.removeItem('tdp.app.done'); if(d===APP_VERSION) toast('Приложение обновлено · версия от '+fmtVer(APP_VERSION)); } }catch(e){}
 }
 
