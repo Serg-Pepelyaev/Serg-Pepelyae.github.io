@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Полевой аудит и оценка",
+  "short_name": "Аудит",
+  "description": "Приложение для полевых проверок торговых точек",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F1F5F9",
+  "theme_color": "#1F3A52"
+}
