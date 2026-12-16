@@ -682,7 +682,7 @@ function renderHome(root){
     el('span',{class:'ttext'},el('span',{class:'tname',text:t.name}),el('span',{class:'tsub',text:t.sub})),
     el('span',{class:'arrow',text:'›'}))));
   const foot=el('div',{class:'dfoot'},
-    el('button',{class:'upd',onclick:updateApp},'⟳ Проверить обновление'),
+    el('button',{class:'upd',onclick:updateApp},'⟳ Проверить обновление приложения'),
     el('div',{class:'ver',text:`Версия приложения от ${fmtVer(APP_VERSION)}`}));
   root.append(el('div',{class:'dash'},
     el('div',{class:'dhead'},el('h1',{text:'Показатели'}),el('p',{text:'Выберите раздел'})),body,foot));
