@@ -647,7 +647,7 @@ async function updateApp(){
     if(reg.waiting || (reg.installing && reg.installing.state!=='activated')){
       modal('Обновление найдено','Новая версия загружена. Перезапустить приложение сейчас?',[
         {label:'Позже',onClick:closeModal},
-        {label:'Перезапустить',primary:true,onClick:()=>{closeModal();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});setTimeout(()=>location.reload(),300);}
+        {label:'Перезапустить',primary:true,onClick:()=>{closeModal();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});setTimeout(()=>location.reload(),300);}}
       ]);
       return;
     }
