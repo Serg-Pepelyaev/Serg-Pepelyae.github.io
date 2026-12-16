@@ -1,1 +1,29 @@
-const CACHE_NAME="audit-iphone-v2";const APP_FILES=["./","./index.html","./manifest.json","./service-worker.js","./app.html.gz.b64"];self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME);await c.addAll(APP_FILES);await self.skipWaiting()})()));self.addEventListener("activate",e=>e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith("audit-iphone-")&&k!==CACHE_NAME).map(k=>caches.delete(k)));await self.clients.claim()})()));self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method!=="GET"||u.origin!==self.location.origin)return;e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);const hit=await c.match(r);if(hit)return hit;try{const fresh=await fetch(r);if(fresh.ok)c.put(r,fresh.clone());return fresh}catch(_){return hit||Response.error()}})())});
+const CACHE_NAME = "audit-iphone-v3";
+const APP_FILES = ["./", "./index.html", "./manifest.json", "./service-worker.js"];
+self.addEventListener("install", event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(APP_FILES);
+  await self.skipWaiting();
+})()));
+self.addEventListener("activate", event => event.waitUntil((async () => {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(key => key.startsWith("audit-iphone-") && key !== CACHE_NAME).map(key => caches.delete(key)));
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(request);
+      if (fresh.ok) cache.put(request, fresh.clone());
+      return fresh;
+    } catch (_) {
+      return cached || Response.error();
+    }
+  })());
+});
